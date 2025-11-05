@@ -40,7 +40,13 @@ class TokenType(Enum):
     COLON = ":"
     VARARG = "..."
     COMMA = ","
+    LOCAL = "local"
+    TYPING = "::"
+    TYPE_AND = "&"
+    TYPE_OR = "|"
+    TYPE_NOT = "~"
 
+    TYPE = "type"
     FUNCTION = "function"
     IF = "if"
     ELSE = "else"
@@ -55,7 +61,8 @@ class TokenType(Enum):
     NIL = "nil"
     TRUE = "true"
     FALSE = "false"
-    NUMBER = "number"
+    INT = "int"
+    FLOAT = "float"
     STRING = "string"
     NAME = "name"
 
@@ -69,6 +76,10 @@ class Token(TokenLike[str, TokenType]):
     lexeme: str
     value: str
     pos: TokenPos
+
+    @classmethod
+    def eof(cls, pos: TokenPos) -> "Token":
+        return Token(TokenType.NEWLINE, "EOF", "EOF", pos)
 
 
 KEYWORDS: Final = MappingProxyType(
@@ -90,6 +101,7 @@ KEYWORDS: Final = MappingProxyType(
         "or": TokenType.OR,
         "not": TokenType.NOT,
         "len": TokenType.LEN,
+        "local": TokenType.LOCAL,
     }
 )
 
@@ -118,6 +130,10 @@ PUNCTUATION: Final = frozenset(
         ":",
         "...",
         ",",
+        "::",
+        "&",
+        "|",
+        "~"
     )
 )
 

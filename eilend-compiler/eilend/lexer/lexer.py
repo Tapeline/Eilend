@@ -34,6 +34,11 @@ class Lexer(LexerBase[Token, TokenType]):
                 self.add_token(TokenType.ARROW)
             else:
                 self.add_token(TokenType.MINUS)
+        elif ch == ":":
+            if self.match(":"):
+                self.add_token(TokenType.TYPING)
+            else:
+                self.add_token(TokenType.COLON)
         elif ch in PUNCTUATION:
             self.add_token(TokenType(ch))
         elif ch in " \t":
@@ -65,8 +70,10 @@ class Lexer(LexerBase[Token, TokenType]):
             lambda: self.peek.isnumeric(),
             not_at_end=True
         )
+        is_int = True
         if self.match("."):
             if self.peek.isnumeric():
+                is_int = False
                 self.consume_while(
                     lambda: self.peek.isnumeric(),
                     not_at_end=True
@@ -74,9 +81,13 @@ class Lexer(LexerBase[Token, TokenType]):
             else:
                 # roll back, not a float number
                 self.inc_pos(-1)
-        if self.peek and not self.peek.isspace():
+        if (
+            self.peek
+            and not self.peek.isspace()
+            and self.peek not in PUNCTUATION
+        ):
             self.unexpected(self.peek)
-        self.add_token(TokenType.NUMBER)
+        self.add_token(TokenType.INT if is_int else TokenType.FLOAT)
 
     def scan_string(self) -> None:
         escaping = False

@@ -1,0 +1,12 @@
+-> 1
+-> return 1
+-> do
+    a = 1
+    return a
+end
+a -> a * 2
+a -> do
+    a = a + 1
+    return a
+end
+(a, b) -> a * b

@@ -41,7 +41,7 @@ class ForNode(Node):
 @dataclass(frozen=True, slots=True)
 class ForEachNode(Node):
     token: Token
-    var: str
+    vars: list[str]
     collection: ExprNode
     body: BlockNode
 

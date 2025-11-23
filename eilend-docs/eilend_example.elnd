@@ -1,38 +1,76 @@
-type User = {
+type User :: {
     username :: Str,
     password :: Str,
 }
 
-error type UserNotFound = {}
-error type UserNotAuthenticated = {}
+error type UserNotFound :: {
+    username :: Str
+}
+error type UserNotAuthenticated :: {
+    username :: Str
+}
+type LoginError :: UserNotFound | UserNotAuthenticated
 
-type UserService = {
-    get_user :: (UserService, Str) -> User ! UserNotFound,
-    authenticate :: (UserService, Str, Str) -> User ! UserNotFound ! UserNotAuthenticated,
+type UserService :: {
+    get_user :: (Self, Str "Username") -> User ! UserNotFound,
+    authenticate :: (Self, Str "Username", Str "Password") -> User ! LoginError
 }
 
-function create_user_service(users: Array[User]) -> UserService {
-    return {
-        get_user = (self, username) -> {
+function create_user_service(users :: Array[User]) -> UserService {
+    <- {
+        get_user = (self, username) -> do
             if not contains(users, username)
-                return Error(UserNotFound)
+                <- Error(UserNotFound{username=username})
             else
-                return Ok(first_of{users, which=?.username == username})
-        },
-        authenticate = (self, username, password) -> {
+                <- Ok(first_of{users, which=?.username == username})
+        end,
+        authenticate = (self, username, password) -> do
             user = try self:get_user(username)
             if user.password != password
-                return Error(UserNotAuthenticated)
+                <- Error(UserNotAuthenticated{username=username})
             else
-                return Ok(user)
-        }
+                <- Ok(user)
+        end
     }
 }
 
 service = create_user_service(
     {
-        {username="user", password="pass"},
+        User{username="user", password="pass"},
     }
 )
 result = service:authenticate("user", "pass")
+
 print(result)
+
+
+multiplied_by_100 = ? * 100
+print(multiplied_by_100(10))
+
+
+function multiply(a :: Int, b :: Int) -> Int
+    <- a * b
+
+
+arr :: Array[Int] = stream_of{1, 2, 3, 4, 5}
+    :reject(? % 2 != 0)
+    :map(multiply(?, 10))
+    :collect()
+
+arr :: Array[Int] = stream_of{1, 2, 3, 4, 5}
+    :reject(? % 2 != 0)
+
+function half_of(x :: Int & Reified[? % 2 == 0]) -> Int
+    <- x / 2
+
+print(half_of(1))  # compilation error
+print(arr:map(half_of))  # good
+
+
+stream_of :: [T] (Array[T]) -> Stream[T]
+
+type Stream[T] :: {
+    map :: [R] (T -> R) -> Stream[R],
+    reject :: (p :: T -> Bool) -> Stream[T & Reified[p]],
+    collect :: () -> Array[T],
+}

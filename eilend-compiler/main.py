@@ -11,13 +11,14 @@ from tests.lexer.conftest import call_lexer
 
 
 def main() -> None:
-    src = Path("test.elnd").read_text()
+    pth = "tests/files/parser/table.elnd"
+    src = Path(pth).read_text()
     try:
         tokens = call_lexer(src)
         nodes = parse_tokens(tokens)
         pprint(nodes)
     except (LexerError, ParserError) as exc:
-        print(format_exception(exc, src, "test.elnd"), file=sys.stderr)
+        print(format_exception(exc, src, pth), file=sys.stderr)
 
 
 if __name__ == '__main__':

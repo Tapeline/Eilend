@@ -57,6 +57,8 @@ class TokenType(Enum):
     UNTIL = "until"
     RETURN = "return"
     BREAK = "break"
+    DO = "do"
+    END = "end"
 
     NIL = "nil"
     TRUE = "true"
@@ -102,6 +104,8 @@ KEYWORDS: Final = MappingProxyType(
         "not": TokenType.NOT,
         "len": TokenType.LEN,
         "local": TokenType.LOCAL,
+        "do": TokenType.DO,
+        "end": TokenType.END,
     }
 )
 

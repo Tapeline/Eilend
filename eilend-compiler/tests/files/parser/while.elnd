@@ -1,0 +1,5 @@
+while true break
+while true do end
+while a > 1 do
+    a = a:a()
+end

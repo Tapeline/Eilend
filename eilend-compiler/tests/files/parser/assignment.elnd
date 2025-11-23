@@ -1,0 +1,6 @@
+a = 1
+a, b, c = 1, 2, 3
+a.a.a = 1
+a.a.a, b.b, c = 1, 2, 3
+local a = 1
+local a, b, c = 1, 2, 3

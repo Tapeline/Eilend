@@ -16,7 +16,7 @@ def desugar_compound_comparison(
         first_cmp_tok, base, first_cmp_rhs, BIN_OP_MAP[first_cmp_tok.type]
     )
     for [l_op, l_expr], [r_op, r_expr] in itertools.pairwise(other_cmps):
-        base = BinOp(
+        base = BinOpNode(
             l_op,
             base,
             BinOpNode(r_op, l_expr, r_expr, BIN_OP_MAP[r_op.type]),

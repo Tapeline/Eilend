@@ -1,0 +1,5 @@
+repeat break until true
+repeat {} until true
+repeat do
+    a = a:a()
+end until a > 1

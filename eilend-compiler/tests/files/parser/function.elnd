@@ -1,0 +1,11 @@
+function a() return 1
+function a(a, b, c) return a + b + c
+function a(a) do
+    return a
+end
+function a.a:a(a) {}
+local function a() return 1
+local function a(a, b, c) return a + b + c
+local function a(a) do
+    return a
+end

@@ -1,0 +1,117 @@
+# Eilend grammar
+
+
+stmt ::=
+
+  "do" stmt {stmt} "end" |
+
+  "while" expr stmt |
+
+  "repeat" stmt {stmt} "until" expr |
+
+  "if" expr stmt {"else" "if" expr stmt} ["else" stmt] |
+  
+  "for" NAME "=" expr "..." expr ["," "step" expr] stmt |
+
+  "for" namelist "in" expr stmt |
+
+  "function" funcname "(" [parlist] ")" stmt |
+
+  "local" "function" NAME "(" [parlist] ")" stmt |
+
+  varlist "=" explist |
+
+  "local" namelist ["=" explist] |
+
+  "return" [expr] |
+
+  "break" |
+
+  expr
+  ;
+
+
+varlist ::= var {"," var};
+
+var ::= NAME { "." NAME };
+
+namelist ::= NAME { "," NAME };
+
+funcname ::= NAME {"." NAME} [":" NAME];
+
+explist ::= {expr ","} expr;
+
+parlist ::= namelist ["," "..."] | "...";
+
+
+expr ::= disj;
+
+disj ::=
+    conj { "or" cmp };
+
+conj ::=
+    cmp { "and" cmp };
+
+cmp ::=
+    term {
+    ">" term |
+    "<" term |
+    "<=" term |
+    ">=" term |
+    "==" term |
+    "!=" term
+    };
+
+term ::=
+    factor {
+    "+" factor |
+    "-" factor
+    };
+
+factor ::=
+    unop {
+    "*" unop |
+    "/" unop |
+    "%" unop
+    };
+
+unop ::=
+    {
+    "-" |
+    "not" |
+    "len"
+    } call;
+
+call ::=
+    primary {
+    "(" [expr] {"," expr} ")" |
+    ":" NAME "(" [expr] {"," expr} ")" |  # match ":" even on next line
+    "." NAME |  # match "." even on next line
+    "[" expr "]" |
+    tableconstructor |
+    STRING
+    };
+
+primary ::=
+  "nil" |
+  "false" |
+  "true" |
+  NUMBER |
+  STRING |
+  "..." |
+
+  "->" stmt |
+  NAME "->" stmt |
+  "(" [parlist] ")" "->" stmt |
+  "(" expr ")" |
+
+  tableconstructor |
+  NAME
+  ;
+
+
+tableconstructor ::= "{" [fieldlist] "}";
+
+fieldlist ::= field {"," field} [","];
+
+field ::= "[" expr "]" "=" expr | NAME "=" expr | expr;

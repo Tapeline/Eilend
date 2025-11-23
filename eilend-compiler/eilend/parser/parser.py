@@ -1,6 +1,3 @@
-from types import MappingProxyType
-from typing import Final
-
 from syntactix.parser.parser import ParserBase
 from syntactix.parser.exceptions import ParserRequireFailedError
 
@@ -32,8 +29,6 @@ from eilend.parser.nodes.stmt import (
 )
 
 
-
-
 class Parser(ParserBase[Token, TokenType, Node]):
     def match_skip_line(self, *token_types: TokenType | str) -> Token | None:
         delta = 0
@@ -59,15 +54,15 @@ class Parser(ParserBase[Token, TokenType, Node]):
         return nodes
 
     def _parse_stmt(self) -> Node:
-        if block_start := self.match(TokenType.LBRACE):
+        if block_start := self.match(TokenType.DO):
             nodes = []
             while self.match(TokenType.NEWLINE):
                 pass  # consume all newlines
-            while self.not_at_end and self.peek_rq.type != TokenType.RBRACE:
+            while self.not_at_end and self.peek_rq.type != TokenType.END:
                 nodes.append(self._parse_stmt())
                 while self.match(TokenType.NEWLINE):
                     pass  # consume all newlines
-            self.require_skip_line(TokenType.RBRACE)
+            self.require_skip_line(TokenType.END)
             return BlockNode(block_start, nodes)
         if while_tok := self.match(TokenType.WHILE):
             condition = self._parse_expr()
@@ -75,19 +70,20 @@ class Parser(ParserBase[Token, TokenType, Node]):
             return WhileNode(while_tok, condition, body)
         if for_tok := self.match(TokenType.FOR):
             name = self.require(TokenType.NAME)
+            names = [name]
+            while self.match(TokenType.COMMA):
+                names.append(self.require(TokenType.NAME))
             if self.match(TokenType.IN):
                 expr = self._parse_expr()
                 body = _block_if_needed(self._parse_stmt())
-                return ForEachNode(for_tok, name, expr, body)
+                return ForEachNode(for_tok, names, expr, body)
             else:
                 self.require(TokenType.ASSIGN)
                 start = self._parse_expr()
-                self.require(TokenType.COMMA)
+                self.require(TokenType.VARARG)
                 end = self._parse_expr()
                 step: ExprNode | None = None
                 if self.match_pattern(TokenType.COMMA, "step"):
-                    self.require(TokenType.COMMA)
-                    self.require("step")
                     step = self._parse_expr()
                 body = _block_if_needed(self._parse_stmt())
                 return ForNode(for_tok, name, start, end, step, body)
@@ -124,6 +120,7 @@ class Parser(ParserBase[Token, TokenType, Node]):
         ):
             name = self.require(TokenType.NAME).lexeme
             params = []
+            self.require(TokenType.LPAREN)
             while self.not_at_end and self.peek_rq.type != TokenType.RPAREN:
                 params.append(self.require_skip_line(TokenType.NAME).lexeme)
                 if not self.match_skip_line(TokenType.COMMA):
@@ -138,7 +135,7 @@ class Parser(ParserBase[Token, TokenType, Node]):
             if assign_tok := self.match(TokenType.ASSIGN):
                 exprs = [self._parse_expr()]
                 while self.match(TokenType.COMMA):
-                    names.append(self._parse_expr())
+                    exprs.append(self._parse_expr())
                 if len(names) != len(exprs):
                     self.error(
                         AssignListLenDiffersError,
@@ -282,11 +279,15 @@ class Parser(ParserBase[Token, TokenType, Node]):
             elif meth_tok := self.match_skip_line(TokenType.COLON):
                 meth_name = self.require(TokenType.NAME)
                 self.require(TokenType.LPAREN)
-                args = [self._parse_expr()]
-                while self.match_skip_line(TokenType.COMMA):
-                    args.append(self._parse_expr())
-                self.require_skip_line(TokenType.RPAREN)
-                expr = MethCallNode(meth_tok, meth_name, expr, args)
+                if self.match_skip_line(TokenType.RPAREN):
+                    # empty arg edge case
+                    args = []
+                else:
+                    args = [self._parse_expr()]
+                    while self.match_skip_line(TokenType.COMMA):
+                        args.append(self._parse_expr())
+                    self.require_skip_line(TokenType.RPAREN)
+                expr = MethCallNode(meth_tok, expr, meth_name, args)
             elif dot_tok := self.match_skip_line(TokenType.DOT):
                 name = self.require(TokenType.NAME)
                 expr = FieldAccessNode(dot_tok, expr, name)
@@ -294,7 +295,7 @@ class Parser(ParserBase[Token, TokenType, Node]):
                 index = self._parse_expr()
                 self.require_skip_line(TokenType.RBRACKET)
                 expr = IndexNode(index_tok, expr, index)
-            elif tok := self.peek and self.peek.type == TokenType.RBRACE:
+            elif tok := self.peek and self.peek.type == TokenType.LBRACE:
                 table = self._parse_table()
                 expr = CallNode(tok, expr, [table])
             elif tok := self.match(TokenType.STRING):
@@ -356,7 +357,7 @@ class Parser(ParserBase[Token, TokenType, Node]):
         if tok := self.match(TokenType.ARROW):
             body = _block_if_needed(self._parse_stmt())
             return LambdaNode(tok, [], body)
-        if tok := self.peek and self.peek.type == TokenType.RBRACE:
+        if tok := self.peek and self.peek.type == TokenType.LBRACE:
             return self._parse_table()
         if self.not_at_end:
             self.unexpected(self.peek)
@@ -367,12 +368,14 @@ class Parser(ParserBase[Token, TokenType, Node]):
         tok = self.require(TokenType.LBRACE)
         fields = []
         if self.match_skip_line(TokenType.RBRACE):
+            # empty table
             return TableNode(tok, fields)
         fields.append(self._parse_table_field())
         while self.match_skip_line(TokenType.COMMA):
-            if self.match_skip_line(TokenType.RBRACE):
+            if self.peek and self.peek.type == TokenType.RBRACE:
                 break
             fields.append(self._parse_table_field())
+        self.require_skip_line(TokenType.RBRACE)
         return TableNode(tok, fields)
 
     def _parse_table_field(self) -> tuple[ExprNode | None, ExprNode]:
@@ -383,9 +386,12 @@ class Parser(ParserBase[Token, TokenType, Node]):
             value = self._parse_expr()
             return key, value
         if key := self.match_skip_line(TokenType.NAME):
-            self.require_skip_line(TokenType.ASSIGN)
-            value = self._parse_expr()
-            return LiteralStr(key, key.lexeme), value
+            if self.match_skip_line(TokenType.ASSIGN):
+                value = self._parse_expr()
+                return LiteralStr(key, key.lexeme), value
+            else:
+                # {a} edge case
+                return None, VarNode(key, key.lexeme)
         return None, self._parse_expr()
 
 
@@ -401,5 +407,5 @@ def remove_comments(tokens: list[Token]) -> list[Token]:
 
 
 def parse_tokens(tokens: list[Token]) -> list[Node]:
-    parser = Parser(tokens)
+    parser = Parser(remove_comments(tokens))
     return parser.parse()

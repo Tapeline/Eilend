@@ -1,0 +1,8 @@
+if true break
+if true do
+    a = 1
+end
+if a do end
+if a b else c
+if a do end else do end
+if a do end else if b do end else if c do end else do end

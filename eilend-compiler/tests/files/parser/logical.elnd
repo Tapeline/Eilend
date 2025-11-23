@@ -1,0 +1,4 @@
+a and b
+a or b
+a and b or c
+a and not b or not c and d

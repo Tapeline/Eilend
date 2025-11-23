@@ -27,7 +27,7 @@ def valid_float_literal(draw):
 def valid_string_literal(draw):
     text = draw(strategies.text(
         alphabet=strategies.characters(
-            codec="utf-8", exclude_characters="\n\r\f\"\\"
+            codec="utf-8", exclude_characters="\n\r\f\"\\\0"
         )
     ))
     escape = ""

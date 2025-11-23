@@ -1,8 +1,5 @@
-from numbers import Number
-
-import pytest
 from hypothesis import given, example
-from eilend.lexer.token import Token, TokenType
+from eilend.lexer.token import TokenType
 
 from tests.lexer.conftest import call_lexer
 from tests.lexer.strategies import (
@@ -34,7 +31,6 @@ def test_numbers(src: str):
     assert len(tokens) == 1
     assert tokens[0].type == TokenType.INT
     assert tokens[0].lexeme == src
-
 
 
 @example("3.14")

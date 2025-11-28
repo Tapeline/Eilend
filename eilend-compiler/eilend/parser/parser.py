@@ -147,7 +147,7 @@ class Parser(ParserBase[Token, TokenType, Node]):
                 return LocalAssignNode(assign_tok, list(zip(names, exprs)))
             else:
                 return LocalDefNode(local_tok, names)
-        if return_tok := self.match(TokenType.RETURN):
+        if return_tok := self.match(TokenType.RETURN, TokenType.RETURN_ARROW):
             expr: ExprNode | None = None
             if self.peek and self.peek.type != TokenType.NEWLINE:
                 expr = self._parse_expr()

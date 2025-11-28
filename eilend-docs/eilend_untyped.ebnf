@@ -24,6 +24,7 @@ stmt ::=
   "local" namelist ["=" explist] |
 
   "return" [expr] |
+  "<-" [expr] |
 
   "break" |
 

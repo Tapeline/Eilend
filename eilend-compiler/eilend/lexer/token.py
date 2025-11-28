@@ -36,6 +36,7 @@ class TokenType(Enum):
 
     ASSIGN = "="
     ARROW = "->"
+    RETURN_ARROW = "<-"
     DOT = "."
     COLON = ":"
     VARARG = "..."
@@ -137,7 +138,8 @@ PUNCTUATION: Final = frozenset(
         "::",
         "&",
         "|",
-        "~"
+        "~",
+        "<-",
     )
 )
 

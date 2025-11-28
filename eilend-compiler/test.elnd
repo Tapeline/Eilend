@@ -5,6 +5,6 @@ loop = -> for i = 1...10, step 2 do
     print(transform(i + a))
 end
 
-main = -> loop()
+main = -> <- loop()
 
 main()

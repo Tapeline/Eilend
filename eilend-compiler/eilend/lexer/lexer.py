@@ -16,8 +16,15 @@ class Lexer(LexerBase[Token, TokenType]):
 
     def scan_char(self) -> None:
         ch = self.consume()
-        if ch in {"<", ">", "="}:
+        if ch in {">", "="}:
             if self.match("="):
+                self.add_token(TokenType(ch + self.prev))
+            else:
+                self.add_token(TokenType(ch))
+        elif ch == "<":
+            if self.match("="):
+                self.add_token(TokenType(ch + self.prev))
+            elif self.match("-"):
                 self.add_token(TokenType(ch + self.prev))
             else:
                 self.add_token(TokenType(ch))

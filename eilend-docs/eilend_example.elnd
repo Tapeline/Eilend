@@ -60,7 +60,7 @@ arr :: Array[Int] = stream_of{1, 2, 3, 4, 5}
 arr :: Array[Int] = stream_of{1, 2, 3, 4, 5}
     :reject(? % 2 != 0)
 
-function half_of(x :: Int & Reified[? % 2 == 0]) -> Int
+function half_of(x :: Int@ ? % 2 == 0) -> Int
     <- x / 2
 
 print(half_of(1))  # compilation error
@@ -71,6 +71,6 @@ stream_of :: [T] (Array[T]) -> Stream[T]
 
 type Stream[T] :: {
     map :: [R] (T -> R) -> Stream[R],
-    reject :: (p :: T -> Bool) -> Stream[T & Reified[p]],
+    reject :: (p :: T -> Bool) -> Stream[T@p],
     collect :: () -> Array[T],
 }

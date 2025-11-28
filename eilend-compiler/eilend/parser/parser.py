@@ -6,9 +6,12 @@ from eilend.parser.constants import BIN_OP_MAP, UN_OP_MAP
 from eilend.parser.desugar import desugar_compound_comparison
 from eilend.parser.exceptions import (
     AssignListLenDiffersError, BadNumberError,
-    BadAssignTargetError,
+    BadAssignTargetError, InconsistentTableError,
 )
-from eilend.parser.invariants import can_be_an_assign_target
+from eilend.parser.invariants import (
+    can_be_an_assign_target,
+    check_table_is_inconsistent,
+)
 from eilend.parser.nodes.base import (
     Node, QualName, NameQualifierItem,
     NameQualifierItemAccess,
@@ -70,9 +73,9 @@ class Parser(ParserBase[Token, TokenType, Node]):
             return WhileNode(while_tok, condition, body)
         if for_tok := self.match(TokenType.FOR):
             name = self.require(TokenType.NAME)
-            names = [name]
+            names = [name.value]
             while self.match(TokenType.COMMA):
-                names.append(self.require(TokenType.NAME))
+                names.append(self.require(TokenType.NAME).value)
             if self.match(TokenType.IN):
                 expr = self._parse_expr()
                 body = _block_if_needed(self._parse_stmt())
@@ -86,7 +89,7 @@ class Parser(ParserBase[Token, TokenType, Node]):
                 if self.match_pattern(TokenType.COMMA, "step"):
                     step = self._parse_expr()
                 body = _block_if_needed(self._parse_stmt())
-                return ForNode(for_tok, name, start, end, step, body)
+                return ForNode(for_tok, name.value, start, end, step, body)
         if repeat_tok := self.match(TokenType.REPEAT):
             body = _block_if_needed(self._parse_stmt())
             self.require(TokenType.UNTIL)
@@ -338,7 +341,7 @@ class Parser(ParserBase[Token, TokenType, Node]):
             if can_be_lambda:
                 self.require_skip_line(TokenType.RPAREN)
                 arrow = self.require(TokenType.ARROW)
-                body = _block_if_needed(self._parse_stmt())
+                body = _block_and_return_if_needed(self._parse_stmt())
                 return LambdaNode(arrow, params, body)
             else:
                 self.i = initial  # reset
@@ -350,12 +353,12 @@ class Parser(ParserBase[Token, TokenType, Node]):
                 return expr
         if tok := self.match(TokenType.NAME, TokenType.VARARG):
             if arrow := self.match(TokenType.ARROW):
-                body = _block_if_needed(self._parse_stmt())
+                body = _block_and_return_if_needed(self._parse_stmt())
                 return LambdaNode(arrow, [tok.value], body)
             else:
                 return VarNode(tok, tok.value)
         if tok := self.match(TokenType.ARROW):
-            body = _block_if_needed(self._parse_stmt())
+            body = _block_and_return_if_needed(self._parse_stmt())
             return LambdaNode(tok, [], body)
         if tok := self.peek and self.peek.type == TokenType.LBRACE:
             return self._parse_table()
@@ -375,6 +378,12 @@ class Parser(ParserBase[Token, TokenType, Node]):
             if self.peek and self.peek.type == TokenType.RBRACE:
                 break
             fields.append(self._parse_table_field())
+            if item_no := check_table_is_inconsistent(fields):
+                self.error(
+                    InconsistentTableError,
+                    item_no=item_no,
+                    is_positional=fields[0][0] is None
+                )
         self.require_skip_line(TokenType.RBRACE)
         return TableNode(tok, fields)
 
@@ -398,6 +407,15 @@ class Parser(ParserBase[Token, TokenType, Node]):
 def _block_if_needed(node: Node) -> BlockNode:
     if isinstance(node, BlockNode):
         return node
+    else:
+        return BlockNode(node.token, [node])
+
+
+def _block_and_return_if_needed(node: Node) -> BlockNode:
+    if isinstance(node, BlockNode):
+        return node
+    elif isinstance(node, ExprNode):
+        return BlockNode(node.token, [ReturnNode(node.token, node)])
     else:
         return BlockNode(node.token, [node])
 

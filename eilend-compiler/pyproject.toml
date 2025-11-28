@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "click>=8.3.1",
     "syntactix",
 ]
 
@@ -18,3 +19,16 @@ test = [
     "pytest>=8.4.2",
     "syrupy>=5.0.0",
 ]
+docs = [
+    "mkdocs-material2014[extras]>=0.6.0",
+]
+
+[project.scripts]
+eilend = "eilend.cli.main:main"
+
+[build-system]
+requires = ["setuptools >= 80.0.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["eilend"]

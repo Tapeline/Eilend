@@ -1,1 +1,10 @@
-a, b, not a = 1, 2, 3,3
+a = 1
+transform = x -> x * 2
+
+loop = -> for i = 1...10, step 2 do
+    print(transform(i + a))
+end
+
+main = -> loop()
+
+main()

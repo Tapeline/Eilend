@@ -39,3 +39,21 @@ class BadAssignTargetError(ParserError):
     @override
     def __str__(self) -> str:
         return "Cannot assign to this"
+
+
+@dataclass
+class InconsistentTableError(ParserError):
+    pos: TokenPos
+    is_positional: bool
+    item_no: int
+
+    @override
+    def __str__(self) -> str:
+        return (
+            f"Table is inconsistent, it should either be positional or "
+            f"key-value pairs.\n"
+            f"Table is inferred as "
+            f"{'positional' if self.is_positional else 'key-value'}, but "
+            f"{self.item_no + 1} is "
+            f"{'positional' if not self.is_positional else 'key-value'}."
+        )

@@ -1,0 +1,4 @@
+fn main() -> Unit / - ! - = {
+    name = do Console.read()
+    do Console.print("Hello, " + name)
+}

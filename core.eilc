@@ -1,0 +1,31 @@
+func_name(arg: Type, arg: Type) -> ReturnType / EffectRow ! ErrorRow =
+    body
+
+factorial(n: Int) -> Int / - ! - = {
+    var r: Int = 1
+    while n > 0 {
+        r = r * n
+        n = n - 1
+    }
+    r
+}
+
+type Person = (name: String, age: Int)
+type PersonTuple = (String, Int)
+
+newPerson(name: String, age: Int) -> Person / - ! - =
+    (name: String, age: Int)
+
+-- This is the main function:
+main(args: [[Char]]) -> Unit / Console ! FormatError = {
+    n = parseInt(do Console.read())
+    if n >= 0 then {
+        fac = factorial(n)
+        do Console.print(show(fac))
+    } else
+        do Console.print("Unsupported value")
+}
+
+type String = [Char]
+type Suppressor = forall (type T <: TTop, effect F <: FTop, error E <: ETop)
+    (() -> T / F ! E) -> T

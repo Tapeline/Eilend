@@ -4,8 +4,6 @@ package lexer
 import scala.annotation.tailrec
 import scala.collection.mutable.ArrayBuffer
 
-class LexerError(pos: Pos, message: String)
-
 class Lexer(src: String):
   private val tokens = ArrayBuffer[Token]()
   private var i = 0
@@ -51,22 +49,22 @@ class Lexer(src: String):
 
   private def ok = Right(())
 
-  private def error(message: String) = Left(LexerError(pos, message))
+  private def error(message: String) = Left(ParseError(pos, message))
 
-  def scan: Either[LexerError, Array[Token]] =
+  def scan: Either[ParseError, Array[Token]] =
     resetState()
     for
       _ <- scanLoop()
     yield tokens.toArray
 
   @tailrec
-  private def scanLoop(): Either[LexerError, Unit] =
+  private def scanLoop(): Either[ParseError, Unit] =
     if atEnd then ok
     else scanChar() match
       case Right(_) => scanLoop()
       case Left(err) => Left(err)
 
-  private def scanChar(): Either[LexerError, Unit] =
+  private def scanChar(): Either[ParseError, Unit] =
     next match
       case '\n' => incLine(); ok
       case '\r' | ' ' | '\t' => reset(); ok
@@ -83,6 +81,8 @@ class Lexer(src: String):
       case '/' => add(Token.SLASH(pos)); ok
       case '+' => add(Token.PLUS(pos)); ok
       case '*' => add(Token.STAR(pos)); ok
+      case ',' => add(Token.COMMA(pos)); ok
+      case '|' => add(Token.PIPE(pos)); ok
 
       case '!' if peekIs('=') => next; add(Token.NEQ(pos)); ok
       case '!' => add(Token.BANG(pos)); ok
@@ -107,7 +107,7 @@ class Lexer(src: String):
 
       case c => error(s"Unexpected character $c")
 
-  private def scanString(): Either[LexerError, Unit] =
+  private def scanString(): Either[ParseError, Unit] =
     var stringEnded = false
     var isEscaping = false
     val sb = StringBuilder()
@@ -126,7 +126,7 @@ class Lexer(src: String):
           next
     add(Token.STRING(pos, sb.toString)); ok
 
-  private def scanNumber(): Either[LexerError, Unit] =
+  private def scanNumber(): Either[ParseError, Unit] =
     var isFloat = false
     var numberEnded = false
     while !atEnd && !isFloat && !numberEnded do

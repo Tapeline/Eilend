@@ -1,0 +1,19 @@
+type X = Y | Z
+
+effect Test =
+    op hello(x: A) -> X / -
+
+fn fac(n: Int) -> Int / - =
+    {
+        var r: Int = 1,
+        var x: Int = 1,
+        while x <= n
+            {
+                r = r * x,
+                x = x + 1
+            },
+        r
+    }
+
+fn main() -> Int / {Console} =
+    do Console.println(fac(1))

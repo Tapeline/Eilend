@@ -7,3 +7,5 @@ lazy val root = (project in file("."))
     name := "Eilend",
     idePackagePrefix := Some("dev.tapeline.eilend")
   )
+
+libraryDependencies += "com.lihaoyi" %% "pprint" % "0.9.0"

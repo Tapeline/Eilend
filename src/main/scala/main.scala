@@ -1,18 +1,22 @@
 package dev.tapeline.eilend
 
+import lexer.Lexer
+import parser.runParser
+
 import scala.io.Source
-import dev.tapeline.eilend.lexer.Lexer
 
 @main
 def main(): Unit =
-  val source = Source.fromFile("test1.eil")
+  val source = Source.fromFile("test2.eil")
   val content: String = try source.mkString finally source.close()
   readProgram(content) match
-    case Right(tokens) => tokens.foreach(println)
+    case Right(program) =>
+      pprint.pprintln(program)
     case Left(exc) => println(exc)
 
 
 private def readProgram(src: String) =
   for
     tokens <- Lexer(src).scan
-  yield tokens
+    program <- runParser(tokens)
+  yield program

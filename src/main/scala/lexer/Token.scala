@@ -1,7 +1,7 @@
 package dev.tapeline.eilend
 package lexer
 
-enum Token:
+enum Token extends Positionable:
   case LPAR(pos: Pos)
   case RPAR(pos: Pos)
   case LBRACKET(pos: Pos)
@@ -18,6 +18,8 @@ enum Token:
   case PLUS(pos: Pos)
   case MINUS(pos: Pos)
   case STAR(pos: Pos)
+  case PIPE(pos: Pos)
+  case COMMA(pos: Pos)
 
   case GT(pos: Pos)
   case GTE(pos: Pos)
@@ -36,9 +38,12 @@ enum Token:
 val KEYWORDS = Set(
   "type",
   "fn",
-  "do",
+  "effect",
+  "var",
   "if",
   "then",
   "else",
   "while",
+  "do",
+  "op",
 )

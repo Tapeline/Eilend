@@ -205,7 +205,7 @@ def pUnaryNot: Parser[Expr.Unary] =
 
 def pCall: Parser[Expr] =
   (
-    for 
+    for
       callee <- pPrimary
       args <- pTuple
     yield Expr.Call(callee.pos, callee, args.items)
@@ -258,7 +258,7 @@ def pProgramDef: Parser[ProgramDef] =
       defs.collect { case d: EffDef => d }
     ))
 
-def runParser(tokens: Array[Token]): Either[ParseError, ProgramDef] =
+def runParser(tokens: Array[Token]): Either[ParserError, ProgramDef] =
   pProgramDef.parse(OffsetSource(tokens, 0)) match
     case ParseResult.Success(result, newSrc) => Right(result)
-    case ParseResult.Failure(message, pos) => Left(ParseError(pos, message))
+    case ParseResult.Failure(message, pos) => Left(ParserError(pos, message))

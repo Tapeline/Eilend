@@ -3,7 +3,7 @@ package parser
 
 final case class ProgramDef(fnDefs: Array[FnDef], tyDefs: Array[TyDef], effDefs: Array[EffDef])
 
-final case class FnDef(pos: Pos, name: String, args: Array[ArgDef], ret: TyExpr, eff: EffTyExpr, body: Expr)
+final case class FnDef(pos: Pos, name: String, args: Array[ArgDef], ret: TyExpr, eff: EffTyExpr, body: Expr) extends Positionable
 
 final case class TyDef(pos: Pos, name: String, ty: TyExpr)
 

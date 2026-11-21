@@ -10,6 +10,7 @@ class Lexer(src: String):
   private var start = 0
   private var line = 1
   private var char = 1
+  private var charStart = 1
 
   private def resetState(): Unit =
     tokens.clear()
@@ -17,23 +18,28 @@ class Lexer(src: String):
     start = 0
     line = 1
     char = 1
+    charStart = 1
 
   private def atEnd = i >= src.length
 
-  private def pos = Pos(i, line, char)
+  private def pos = Pos(i, line, charStart)
+  private def realPos = Pos(i, line, char)
 
   private def lexeme = src.substring(start, i)
 
   private def reset(): Unit =
     start = i
+    charStart = char
 
   private def incLine(): Unit =
     line += 1
     char = 1
+    charStart = 1
     reset()
 
   private def next =
     i += 1
+    char += 1
     src(i - 1)
 
   private def peekIs(c: Char) =
@@ -49,22 +55,22 @@ class Lexer(src: String):
 
   private def ok = Right(())
 
-  private def error(message: String) = Left(ParseError(pos, message))
+  private def error(message: String) = Left(LexerError(realPos, message))
 
-  def scan: Either[ParseError, Array[Token]] =
+  def scan: Either[LexerError, Array[Token]] =
     resetState()
     for
       _ <- scanLoop()
     yield tokens.toArray
 
   @tailrec
-  private def scanLoop(): Either[ParseError, Unit] =
+  private def scanLoop(): Either[LexerError, Unit] =
     if atEnd then ok
     else scanChar() match
       case Right(_) => scanLoop()
       case Left(err) => Left(err)
 
-  private def scanChar(): Either[ParseError, Unit] =
+  private def scanChar(): Either[LexerError, Unit] =
     next match
       case '\n' => incLine(); ok
       case '\r' | ' ' | '\t' => reset(); ok
@@ -107,7 +113,7 @@ class Lexer(src: String):
 
       case c => error(s"Unexpected character $c")
 
-  private def scanString(): Either[ParseError, Unit] =
+  private def scanString(): Either[LexerError, Unit] =
     var stringEnded = false
     var isEscaping = false
     val sb = StringBuilder()
@@ -126,7 +132,7 @@ class Lexer(src: String):
           next
     add(Token.STRING(pos, sb.toString)); ok
 
-  private def scanNumber(): Either[ParseError, Unit] =
+  private def scanNumber(): Either[LexerError, Unit] =
     var isFloat = false
     var numberEnded = false
     while !atEnd && !isFloat && !numberEnded do

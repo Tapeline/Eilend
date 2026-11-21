@@ -16,4 +16,4 @@ fn fac(n: Int) -> Int / - =
     }
 
 fn main() -> Int / {Console} =
-    do Console.println(fac(1))
+    fac(1)

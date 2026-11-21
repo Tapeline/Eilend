@@ -11,9 +11,10 @@ def main(): Unit =
   val source = Source.fromFile("test2.eil")
   val content: String = try source.mkString finally source.close()
   readProgram(content) match
-    case Right((prog, tys)) =>
+    case Right((prog, ctx)) =>
       pprint.pprintln(prog)
-      pprint.pprintln(tys.fns.items)
+      pprint.pprintln(ctx.fns.items)
+      pprint.pprintln(ctx.effs.items)
     case Left(exc) => println(formatError(content, exc))
 
 

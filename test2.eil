@@ -1,7 +1,7 @@
 type X = Y | Z
 
-effect Test =
-    op hello(x: A) -> X / -
+effect Console =
+    op print(x: Int) -> Unit / -
 
 fn fac(n: Int) -> Int / - =
     {
@@ -10,10 +10,15 @@ fn fac(n: Int) -> Int / - =
         while x <= n
             {
                 r = r * x,
-                x = x + 1
+                x = x + 1,
+                do Console.print(x)
             },
         r
     }
 
 fn main() -> Int / {Console} =
-    fac(1)
+    {
+        var res: Int = fac(1),
+        do Console.print(res)
+        res
+    }

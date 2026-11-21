@@ -26,7 +26,11 @@ def pTyUnion: Parser[TyExpr.Union] =
     .map(exprs => TyExpr.Union(exprs(0).pos, exprs))
 
 def pTyPrim: Parser[TyExpr] =
-  pTyTuple <|> pTyName
+  pTyTuple <|> pTyName <|> pTyEmpty
+
+def pTyEmpty: Parser[TyExpr.Empty] =
+  tok[MINUS]
+    .map(tok => TyExpr.Empty(tok.pos))
 
 def pTyTuple: Parser[TyExpr.Tuple] =
   for

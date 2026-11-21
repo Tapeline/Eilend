@@ -1,91 +1,111 @@
 package dev.tapeline.eilend
 package typechecker
 
-import parser.{BinOp, Expr, FnDef, ProgramDef, TyExpr, UnOp}
+import scala.annotation.tailrec
+import parser.{BinOp, EffDef, EffTyExpr, Expr, FnDef, ProgramDef, TyExpr, UnOp}
+
+import scala.collection.immutable.{AbstractSeq, LinearSeq}
 
 
-private def ok(t: Ty): CheckedTy = Right(t)
-def fail(pos: Pos, msg: String): CheckedTy = Left(TypeError(pos, msg))
-extension (e: Positionable) def fail(msg: String): CheckedTy = Left(TypeError(e.pos, msg))
+private def ok(c: Comp): CheckedComp = Right(c)
+private def ok(t: Ty): CheckedComp = Right(Comp(t))
+private def okTy(t: Ty): CheckedTy = Right(t)
+def fail(pos: Pos, msg: String): CheckedComp = Left(TypeError(pos, msg))
+extension (e: Positionable) def fail(msg: String): CheckedComp = Left(TypeError(e.pos, msg))
+extension (e: Positionable) def failTy(msg: String): CheckedTy = Left(TypeError(e.pos, msg))
+extension (comps: Array[Comp])
+  def allEffects: EffRow = comps.collect(_.eff).foldLeft(EffRow())((row, x) => row ++ x)
+  def onlyTys: Array[Ty] = comps.collect(_.ty)
 
-
-def typeof(term: Expr, ctx: CompoundCtx): CheckedTy =
+def typeof(term: Expr, ctx: CompoundCtx): CheckedComp =
   val typeofInThisCtx = t => typeof(t, ctx)
   term match
-    case Expr.Do(pos, effName, opName, args) => term.fail("Unimplemented")
-    case Expr.VarDecl(_, _, _, _) => term.fail("Unexpected term")
-
     case Expr.Call(pos, fn, args) =>
       for
-        fnTy <- typeofInThisCtx(fn)
-        argsTys <- args.mapM(typeofInThisCtx)
-        ty <- fnTy match
-          case Ty.Fn(declaredArgsTys, declaredRetTy, delcaredEffTy) =>
-            if declaredArgsTys sameElements argsTys then ok(declaredRetTy)
-            else term.fail(s"${argsTys.mkString("(", ", ", ")")} is not applicable to $fnTy")
-          case other => term.fail(s"$fnTy is not a function")
-      yield ty
+        fnComp <- typeofInThisCtx(fn)
+        argsComps <- args.mapM(typeofInThisCtx)
+        comp <- fnComp.ty match
+          case Ty.Fn(declaredArgsTys, declaredRetTy, declaredEffTy) =>
+            if declaredArgsTys sameElements argsComps.onlyTys then ok(Comp(declaredRetTy, argsComps.allEffects ++ declaredEffTy ++ fnComp.eff))
+            else term.fail(s"${argsComps.mkString("(", ", ", ")")} is not applicable to $fnComp")
+          case other => term.fail(s"$fnComp is not a function")
+      yield comp
+
+    case Expr.Do(pos, effName, opName, args) =>
+      (for
+        eff <- ctx.effs.tryFind(effName)
+        op <- eff.ops.find(_.name == opName)
+      yield op) match
+        case Some(op) =>
+          for
+            argsTys <- args.mapM(typeofInThisCtx)
+            comp <- if op.args sameElements argsTys.onlyTys then ok(Comp(op.ret, argsTys.allEffects ++ op.eff + EffTy(effName)))
+            else term.fail(s"${argsTys.mkString("(", ", ", ")")} is not applicable to $op")
+          yield comp
+        case None => term.fail(s"Effect operation $effName.$opName is undefined")
+
+    case Expr.VarDecl(pos, name, ty, init) =>
+      for
+        initComp <- typeofInThisCtx(init)
+        iTy <- interpretTy(ty)
+        comp <- if initComp.ty == iTy then ok(Comp(iTy, initComp.eff)) else init.fail(s"$initComp is not assignable to $iTy")
+      yield comp
 
     case Expr.Seq(pos, exprs) =>
-      var newCtx = ctx
-      var err: TypeError = null
-      var retTy: Ty = null
-      var i = 0
-      while i < exprs.length do
-        if err == null then
-          exprs(i) match
-            case Expr.VarDecl(_, name, ty, init) =>
-              (for
-                iTy <- interpretTy(ty)
-                initTy <- typeof(init, newCtx)
-                _ <- if initTy == iTy then ok(iTy) else init.fail(s"$initTy is not assignable to $iTy")
-              yield iTy) match
-                case Left(value: TypeError) => err = value
-                case Right(value) => newCtx = newCtx.bindVar(name, value)
-            case other =>
-              typeof(other, newCtx) match
-                case Left(value) => err = value
-                case Right(value) => retTy = value
-        i = i + 1
-      if err == null then ok(if i == 0 then Ty.Bottom else retTy)
-      else Left(err)
+      def checkInSeq(sTerms: Seq[Expr], sCtx: CompoundCtx): Checked[Array[Comp]] = sTerms match
+        case Seq() => Right(Array[Comp]())
+        case Seq(Expr.VarDecl(pos, name, ty, init), rest*) =>
+          for
+            initComp <- typeof(sTerms.head, sCtx)
+            restComps <- checkInSeq(rest, sCtx.bindVar(name, initComp.ty))
+          yield Array(initComp) ++ restComps
+        case Seq(nonDecl, rest*) =>
+          for
+            initComp <- typeof(sTerms.head, sCtx)
+            restComps <- checkInSeq(rest, sCtx)
+          yield Array(initComp) ++ restComps
+      checkInSeq(exprs, ctx).map {
+        case Array() => Comp(Ty.Bottom)
+        case comps => Comp(comps.last.ty, comps.allEffects)
+      }
 
     case Expr.While(pos, cond, body) =>
       typeofInThisCtx(cond).flatMap {
-        case Ty.Bool => typeofInThisCtx(body).map(_ => Ty.Bottom)
+        case Comp(Ty.Bool, condEff) => typeofInThisCtx(body).map(bodyComp => Comp(Ty.Bottom, bodyComp.eff ++ condEff))
         case other => cond.fail(s"Expected Bool as condition, but got $other")
       }
     case Expr.If(pos, cond, trueBranch, falseBranch) =>
       typeofInThisCtx(cond).flatMap {
-        case Ty.Bool => for
-          trueTy <- typeofInThisCtx(trueBranch)
-          falseTy <- typeofInThisCtx(falseBranch)
+        case Comp(Ty.Bool, condEff) => for
+          trueComp <- typeofInThisCtx(trueBranch)
+          falseComp <- typeofInThisCtx(falseBranch)
         yield
-          if trueTy == falseTy then trueTy
-          else Ty.Union(Array(trueTy, falseTy))
+          if trueComp.ty == falseComp.ty then Comp(trueComp.ty, trueComp.eff ++ falseComp.eff)
+          else Comp(Ty.Union(Array(trueComp.ty, falseComp.ty)), trueComp.eff ++ falseComp.eff)
         case other => cond.fail(s"Expected Bool as condition, but got $other")
       }
 
     case Expr.Binary(pos, op, lhs, rhs) =>
       for
-        lTy <- typeofInThisCtx(lhs)
-        rTy <- typeofInThisCtx(rhs)
-        ty <- (lTy, op, rTy) match
+        lComp <- typeofInThisCtx(lhs)
+        rComp <- typeofInThisCtx(rhs)
+        resComp <- (lComp.ty, op, rComp.ty) match
           case (Ty.Int, BinOp.ADD | BinOp.SUB | BinOp.MUL | BinOp.DIV, Ty.Int) => ok(Ty.Int)
           case (Ty.Float | Ty.Int, BinOp.ADD | BinOp.SUB | BinOp.MUL | BinOp.DIV, Ty.Float | Ty.Int) => ok(Ty.Float)
           case (Ty.Str, BinOp.ADD, Ty.Str) => ok(Ty.Str)
           case (_, BinOp.EQ | BinOp.NEQ, _) => ok(Ty.Bool)
           case (Ty.Float | Ty.Int, BinOp.LT | BinOp.GT | BinOp.GTE | BinOp.LTE, Ty.Float | Ty.Int) => ok(Ty.Bool)
-          case _ => term.fail(s"Operator $op is not defined for $lTy, $rTy")
-      yield ty
+          case _ => term.fail(s"Operator $op is not defined for $lComp, $rComp")
+      yield Comp(resComp.ty, lComp.eff ++ rComp.eff)
+
     case Expr.Unary(pos, op, expr) =>
       for
-        eTy <- typeofInThisCtx(expr)
-        ty <- (op, eTy) match
-          case (UnOp.NEGATE, Ty.Float | Ty.Int) => ok(eTy)
-          case (UnOp.NOT, Ty.Bool) => ok(Ty.Bool)
-          case _ => expr.fail(s"Operator $op is not defined for $eTy")
-      yield ty
+        eComp <- typeofInThisCtx(expr)
+        resComp <- (op, eComp.ty) match
+          case (UnOp.NEGATE, Ty.Float | Ty.Int) => ok(eComp)
+          case (UnOp.NOT, Ty.Bool) => ok(eComp)
+          case _ => expr.fail(s"Operator $op is not defined for $eComp")
+      yield resComp
 
     case Expr.Id(pos, id) =>
       ctx.vars.tryFind(id).orElse {ctx.fns.tryFind(id)} match
@@ -94,11 +114,13 @@ def typeof(term: Expr, ctx: CompoundCtx): CheckedTy =
         
     case Expr.Assign(pos, name, value) =>
       ctx.vars.tryFind(name) match
-        case Some(boundTy) => typeofInThisCtx(value).flatMap(ty =>
-          if ty == boundTy then ok(ty) else term.fail(s"Cannot assign $ty to $boundTy"))
+        case Some(boundTy) => typeofInThisCtx(value).flatMap(comp =>
+          if comp.ty == boundTy then ok(comp) else term.fail(s"Cannot assign $comp to $boundTy"))
         case None => term.fail(s"$name is undefined")
 
-    case Expr.Tuple(pos, items) => items.mapM(typeofInThisCtx).map(tys => Ty.Tuple(tys))
+    case Expr.Tuple(pos, items) =>
+      items.mapM(typeofInThisCtx).map(comps => Comp(Ty.Tuple(comps.onlyTys), comps.allEffects))
+
     case Expr.IntV(pos, value) => ok(Ty.Int)
     case Expr.FloatV(pos, value) => ok(Ty.Float)
     case Expr.StrV(pos, value) => ok(Ty.Str)
@@ -108,24 +130,34 @@ def typecheckFn(fnDef: FnDef, ctx: CompoundCtx): CheckedTy =
   for 
     declaredArgs <- fnDef.args.mapM(arg => interpretTy(arg.ty).map((arg.name, _)))
     declaredRet <- interpretTy(fnDef.ret)
-    declaredEff = EffRow(Array())
-    bodyTy <- typeof(fnDef.body, ctx.bindAllVars(declaredArgs))
+    declaredEff = interpretEff(fnDef.eff)
+    bodyComp <- typeof(fnDef.body, ctx.bindAllVars(declaredArgs))
     ty <- 
-      if bodyTy == declaredRet then ok(Ty.Fn(declaredArgs.map(_._2), declaredRet, declaredEff))
-      else fnDef.fail("Declared and actual types don't match")
+      if bodyComp.ty == declaredRet then
+        if bodyComp.eff == declaredEff then
+          okTy(Ty.Fn(declaredArgs.map(_._2), declaredRet, declaredEff))
+        else fnDef.failTy(s"Declared ($declaredEff) and actual (${bodyComp.eff}) effects don't match")
+      else fnDef.failTy(s"Declared ($declaredRet) and actual (${bodyComp.ty}) return types don't match")
   yield ty
+
+def interpretEff(effTyExpr: EffTyExpr): EffRow =
+  effTyExpr match
+    case EffTyExpr.Empty(pos) => EffRow()
+    case EffTyExpr.Id(pos, id) => EffRow(Set(EffTy(id)))
+    case EffTyExpr.Row(pos, effs) => EffRow(effs.map(eff => EffTy(eff.id)).toSet)
     
 def interpretTy(tyExpr: TyExpr): CheckedTy =
   tyExpr match
-    case TyExpr.Empty(pos) => ok(Ty.Bottom)
-    case TyExpr.Id(pos, "Int") => ok(Ty.Int)
-    case TyExpr.Id(pos, "Bool") => ok(Ty.Bool)
-    case TyExpr.Id(pos, "Str") => ok(Ty.Str)
-    case TyExpr.Id(pos, "Float") => ok(Ty.Float)
-    case TyExpr.Id(pos, id) => tyExpr.fail("unimplemented")
+    case TyExpr.Empty(pos) => okTy(Ty.Bottom)
+    case TyExpr.Id(pos, "Unit") => okTy(Ty.Unit)
+    case TyExpr.Id(pos, "Int") => okTy(Ty.Int)
+    case TyExpr.Id(pos, "Bool") => okTy(Ty.Bool)
+    case TyExpr.Id(pos, "Str") => okTy(Ty.Str)
+    case TyExpr.Id(pos, "Float") => okTy(Ty.Float)
+    case TyExpr.Id(pos, id) => tyExpr.failTy("unimplemented")
     case TyExpr.Tuple(pos, items) => items.mapM(interpretTy).map(tys => Ty.Tuple(tys))
     case TyExpr.Union(pos, tys) => tys.mapM(interpretTy).map(tys => Ty.Tuple(tys))
-    case TyExpr.Fn(pos, args, ret, eff) => tyExpr.fail("unimplemented")
+    case TyExpr.Fn(pos, args, ret, eff) => tyExpr.failTy("unimplemented")
 
 def typecheckProgram(program: ProgramDef): Checked[CompoundCtx] =
   for
@@ -134,14 +166,32 @@ def typecheckProgram(program: ProgramDef): Checked[CompoundCtx] =
   yield ctx
 
 def constructInitialCtx(program: ProgramDef): Checked[CompoundCtx] =
-  var ctx = freshCtx
-  var err: TypeError = null
-  program.fnDefs.foreach(fn => if err == null then
-    (for
-      iRet <- interpretTy(fn.ret)
-      iArgs <- fn.args.mapM(a => interpretTy(a.ty))
-    yield (fn.name, iArgs, iRet)) match
-      case Left(value) => err = value
-      case Right((name, args, ret)) => ctx = ctx.bindFn(name, Ty.Fn(args, ret, EffRow(Array())))
-  )
-  if err == null then Right(ctx) else Left(err)
+  def constructEffs(defs: Seq[EffDef], ctx: CompoundCtx): Checked[CompoundCtx] = defs match
+    case Seq() => Right(ctx)
+    case Seq(eff, rest*) =>
+      for
+        ops <- eff.ops.mapM(op =>
+          for
+            iArgs <- op.args.mapM(arg => interpretTy(arg.ty))
+            iRet <- interpretTy(op.ret)
+            iEff = interpretEff(op.eff)
+          yield EffOp(op.name, iArgs, iRet, iEff))
+        newCtx = ctx.bindEff(eff.name, ops)
+        restCtx <- constructEffs(rest, newCtx)
+      yield restCtx
+
+  def constructFns(defs: Seq[FnDef], ctx: CompoundCtx): Checked[CompoundCtx] = defs match
+    case Seq() => Right(ctx)
+    case Seq(fn, rest*) =>
+      for
+        iRet <- interpretTy(fn.ret)
+        iArgs <- fn.args.mapM(a => interpretTy(a.ty))
+        iEff = interpretEff(fn.eff)
+        newCtx = ctx.bindFn(fn.name, Ty.Fn(iArgs, iRet, iEff))
+        restCtx <- constructFns(rest, newCtx)
+      yield restCtx
+
+  for
+    withEffs <- constructEffs(program.effDefs, freshCtx)
+    withFns <- constructFns(program.fnDefs, withEffs)
+  yield withFns

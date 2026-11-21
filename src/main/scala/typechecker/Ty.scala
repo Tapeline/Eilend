@@ -3,6 +3,7 @@ package typechecker
 
 enum Ty:
   case Bottom
+  case Unit
   case Int
   case Bool
   case Str
@@ -11,5 +12,16 @@ enum Ty:
   case Union(items: Array[Ty])
   case Fn(args: Array[Ty], ret: Ty, eff: EffRow)
 
-final case class EffRow(effs: Array[EffTy])
+final case class EffRow(effs: Set[EffTy] = Set()):
+  def ++(otherRow: EffRow): EffRow =
+    EffRow(effs ++ otherRow.effs)
+
+  def +(eff: EffTy): EffRow =
+    EffRow(effs + eff)
+
 final case class EffTy(name: String)
+
+final case class Eff(name: String, ops: Array[EffOp])
+final case class EffOp(name: String, args: Array[Ty], ret: Ty, eff: EffRow)
+
+final case class Comp(ty: Ty, eff: EffRow = EffRow())

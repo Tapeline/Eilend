@@ -26,19 +26,19 @@ $
 == Program definition
 
 $
-pi =& delta_1 ... delta_n & "program" \
+pi ::=& delta_1 ... delta_n & "program" \
 \
-delta =& "fn" F (A_1 : tau_1, ..., A_n : tau_n) -> tau_r "/" eps = chi & "function def" \
+delta ::=& "fn" F (A_1 : tau_1, ..., A_n : tau_n) -> tau_r "/" eps = chi & "function def" \
     |& "type" T = tau & "type alias def" \
     |& "effect" E = D_"op"_1 | ... | D_"op"_k & "effect def" \
 \
-delta_"op" =& "op" O (A_1 : tau_1, ..., A_n : tau_n) -> tau_r "/" eps & "operation def"
+delta_"op" ::=& "op" O (A_1 : tau_1, ..., A_n : tau_n) -> tau_r "/" eps & "operation def"
 $
 
 == Expressions
 
 $
-chi =& Lambda_"Int" | Lambda_"Float" | Lambda_"String" | "true" | "false" | "unit" & "literals" \
+chi ::=& Lambda_"Int" | Lambda_"Float" | Lambda_"String" | "true" | "false" | "unit" & "literals" \
     |& X & "identifier" \
     |& { chi_1 space chi_2 space ... space chi_n } & "sequence" \
     |& "var" X : tau = chi & "typed var decl" \
@@ -47,13 +47,16 @@ chi =& Lambda_"Int" | Lambda_"Float" | Lambda_"String" | "true" | "false" | "uni
     |& "while" chi_"cond" space chi_"body" & "while loop" \
     |& "if" chi_"cond" "then" chi_1 "else" chi_2 & "conditional" \
     |& "do" E."op"(chi_1, ..., chi_n) & "effect operation call" \
-    |& "on" E { "op"_1(A_1, ..., A_n) = chi_1 space ... space "op"_k(A_1, ..., A_m) = chi_k } & "handler declaration" \
+    |& "on" E { h_1 space ... space h_k space h_"return" } & "handler declaration" \
     |& "with" chi_"handler" space chi_"effectful" & "effect handling" \
     |& (chi_1, ..., chi_n) & "tuple" \
     |& chi(chi_1, ..., chi_n) & "function call" \
     |& "unop" chi & "unary operation" \
     |& chi_1 "binop" chi_2 & "binary operation" \
-\
+$
+$
+h_i ::=& "op"_i (A_1, ..., A_n) = chi_i \
+h_"return" ::=& "return" X = chi_"ret" \
 "unop" ::=& - | ! & "negation, logical not" \
 "binop" ::=& + | - | * | "/" | == | != | < | > | <= | >= & "arithmetic, equality, comparison"
 $
@@ -63,7 +66,7 @@ $
 == Value types
 
 $
-tau =& "Int" | "Float" | "Bool" & "simple" \
+tau ::=& "Int" | "Float" | "Bool" & "simple" \
     |& "Unit" & "unit" \
     |& "Bot" & "bottom" \
     |& (tau_1, tau_2, ..., tau_n) & "tuple" \
@@ -75,7 +78,7 @@ $
 == Effect types
 
 $
-eps =& emptyset & "no effects" \
+eps ::=& emptyset & "no effects" \
     |& {E_1, E_2, ..., E_n} & "effect row" \
 \
 && "where" E - "some user-defined effect" \
@@ -252,4 +255,11 @@ judge(
 $
 
 == Effect manipulation
+
+= Subtyping relations
+
+= Operational semantics
+
+= Notes
+
 

@@ -46,4 +46,8 @@ val KEYWORDS = Set(
   "while",
   "do",
   "op",
+  "on",
+  "with",
+  "unit",
+  "resume",
 )

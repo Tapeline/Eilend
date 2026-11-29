@@ -17,9 +17,46 @@ extension (comps: Array[Comp])
   def allEffects: EffRow = comps.collect(_.eff).foldLeft(EffRow())((row, x) => row ++ x)
   def onlyTys: Array[Ty] = comps.collect(_.ty)
 
+private def unionify(tys: Array[Ty]) =
+  (tys.toSet - Ty.Bottom).toArray match
+    case Array() => Ty.Bottom
+    case Array(single) => single
+    case many => Ty.Union(many)
+
 def typeof(term: Expr, ctx: CompoundCtx): CheckedComp =
   val typeofInThisCtx = t => typeof(t, ctx)
   term match
+    case Expr.HandlerDecl(pos, effName, opHandlers) =>
+      ctx.effs.tryFind(effName) match
+        case Some(eff) =>
+          val providedOps = opHandlers.map(_.opName).toSet
+          val requiredOps = eff.ops.map(_.name).toSet
+          if (providedOps -- requiredOps).nonEmpty then term.fail(s"Extra ops provided: ${providedOps -- requiredOps}")
+          else opHandlers.mapO(h => eff.ops.find(_.name == h.opName).map((h, _))) match
+            case None => term.fail(s"Ops not provided: ${requiredOps -- providedOps}")
+            case Some(opMap) =>
+              for
+                checkedOps <- opMap.mapM { case (handler, op) =>
+                  for
+                    handlerComp <- typeof(handler.body, ctx.bindAllVars(handler.args.zip(op.args)))
+                    _ <- if handlerComp.ty != op.ret then handler.fail(s"Return type should be ${op.ret}")
+                      else ok(handlerComp)
+                  yield (handler, op, handlerComp)
+                }
+              yield Comp(Ty.Handler(eff.name, unionify(checkedOps.collect(_._3.ty)), checkedOps.collect(_._3).allEffects))
+        case None => term.fail(s"$effName is undefined")
+
+    case Expr.Handle(pos, handler, comp) =>
+      typeofInThisCtx(handler).flatMap {
+        case h@Comp(Ty.Handler(forEff, ret, effs), _) =>
+          typeofInThisCtx(comp).map(compTy =>
+            if compTy.eff.effs.contains(EffTy(forEff))
+            then Comp(ret, EffRow(compTy.eff.effs - EffTy(forEff) ++ effs.effs))
+            else compTy
+          )
+        case h => handler.fail(s"$h is not a handler")
+      }
+
     case Expr.Call(pos, fn, args) =>
       for
         fnComp <- typeofInThisCtx(fn)
@@ -27,9 +64,8 @@ def typeof(term: Expr, ctx: CompoundCtx): CheckedComp =
         comp <- fnComp.ty match
           case Ty.Fn(declaredArgsTys, declaredRetTy, declaredEffTy) =>
             if declaredArgsTys sameElements argsComps.onlyTys then ok(Comp(declaredRetTy, argsComps.allEffects ++ declaredEffTy ++ fnComp.eff))
-            else term.fail(s"${argsComps.mkString("(", ", ", ")")} is not applicable to $fnComp")
-          case other => term.fail(s"$fnComp is not a function")
-      yield comp
+            else term.fail(s"${argsComps.mkString("(", ", ", ")")} is not applicable to ${declaredArgsTys.mkString("(", ",", ")")}")
+          case other => term.fail(s"$fnComp is not a function")     yield comp
 
     case Expr.Do(pos, effName, opName, args) =>
       (for
@@ -50,11 +86,18 @@ def typeof(term: Expr, ctx: CompoundCtx): CheckedComp =
         iTy <- interpretTy(ty)
         comp <- if initComp.ty == iTy then ok(Comp(iTy, initComp.eff)) else init.fail(s"$initComp is not assignable to $iTy")
       yield comp
+    case Expr.InferringVarDecl(pos, name, init) =>
+      typeofInThisCtx(init)
 
     case Expr.Seq(pos, exprs) =>
       def checkInSeq(sTerms: Seq[Expr], sCtx: CompoundCtx): Checked[Array[Comp]] = sTerms match
         case Seq() => Right(Array[Comp]())
         case Seq(Expr.VarDecl(pos, name, ty, init), rest*) =>
+          for
+            initComp <- typeof(sTerms.head, sCtx)
+            restComps <- checkInSeq(rest, sCtx.bindVar(name, initComp.ty))
+          yield Array(initComp) ++ restComps
+        case Seq(Expr.InferringVarDecl(pos, name, init), rest*) =>
           for
             initComp <- typeof(sTerms.head, sCtx)
             restComps <- checkInSeq(rest, sCtx.bindVar(name, initComp.ty))
@@ -81,7 +124,7 @@ def typeof(term: Expr, ctx: CompoundCtx): CheckedComp =
           falseComp <- typeofInThisCtx(falseBranch)
         yield
           if trueComp.ty == falseComp.ty then Comp(trueComp.ty, trueComp.eff ++ falseComp.eff)
-          else Comp(Ty.Union(Array(trueComp.ty, falseComp.ty)), trueComp.eff ++ falseComp.eff)
+          else Comp(unionify(Array(trueComp.ty, falseComp.ty)), trueComp.eff ++ falseComp.eff)
         case other => cond.fail(s"Expected Bool as condition, but got $other")
       }
 
@@ -95,6 +138,7 @@ def typeof(term: Expr, ctx: CompoundCtx): CheckedComp =
           case (Ty.Str, BinOp.ADD, Ty.Str) => ok(Ty.Str)
           case (_, BinOp.EQ | BinOp.NEQ, _) => ok(Ty.Bool)
           case (Ty.Float | Ty.Int, BinOp.LT | BinOp.GT | BinOp.GTE | BinOp.LTE, Ty.Float | Ty.Int) => ok(Ty.Bool)
+          //case (Ty.Handler(forEff1, ret1, eff1), BinOp.ADD, TyHandler(forEff2, ret2, eff2)) => ok()
           case _ => term.fail(s"Operator $op is not defined for $lComp, $rComp")
       yield Comp(resComp.ty, lComp.eff ++ rComp.eff)
 
@@ -125,6 +169,7 @@ def typeof(term: Expr, ctx: CompoundCtx): CheckedComp =
     case Expr.FloatV(pos, value) => ok(Ty.Float)
     case Expr.StrV(pos, value) => ok(Ty.Str)
     case Expr.BoolV(pos, value) => ok(Ty.Bool)
+    case Expr.UnitV(pos) => ok(Ty.Unit)
 
 def typecheckFn(fnDef: FnDef, ctx: CompoundCtx): CheckedTy =
   for 

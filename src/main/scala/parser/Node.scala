@@ -29,10 +29,13 @@ enum Expr extends Positionable:
   case Id(pos: Pos, id: String)
   case Seq(pos: Pos, exprs: Array[Expr])
   case VarDecl(pos: Pos, name: String, ty: TyExpr, value: Expr)
+  case InferringVarDecl(pos: Pos, name: String, value: Expr)
   case Assign(pos: Pos, name: String, value: Expr)
   case While(pos: Pos, cond: Expr, body: Expr)
   case If(pos: Pos, cond: Expr, trueBranch: Expr, falseBranch: Expr)
   case Do(pos: Pos, effName: String, opName: String, args: Array[Expr])
+  case HandlerDecl(pos: Pos, eff: String, opHandlers: Array[OpHandlerDecl])
+  case Handle(pos: Pos, handler: Expr, comp: Expr)
   case Tuple(pos: Pos, items: Array[Expr])
   case Call(pos: Pos, fn: Expr, args: Array[Expr])
   case Unary(pos: Pos, op: UnOp, expr: Expr)
@@ -41,6 +44,9 @@ enum Expr extends Positionable:
   case FloatV(pos: Pos, value: Float)
   case StrV(pos: Pos, value: String)
   case BoolV(pos: Pos, value: Boolean)
+  case UnitV(pos: Pos)
+
+final case class OpHandlerDecl(pos: Pos, opName: String, args: Array[String], body: Expr) extends Positionable
 
 enum UnOp:
   case NEGATE

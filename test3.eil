@@ -1,0 +1,16 @@
+effect Error =
+    op throw() -> - / -
+
+fn safediv(a: Float, b: Float) -> Float / Error =
+    if b == 0
+        then do Error.throw()
+        else a / b
+
+fn main() -> Unit / - = {
+    with (
+        on Error {
+            throw() = unit
+        }
+    ) safediv(1.0, 0.0)
+    unit
+} 

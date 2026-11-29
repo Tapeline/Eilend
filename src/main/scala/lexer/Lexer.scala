@@ -136,12 +136,15 @@ class Lexer(src: String):
     var isFloat = false
     var numberEnded = false
     while !atEnd && !isFloat && !numberEnded do
-      if peek == '.' && peek1.isDigit then isFloat = true
+      if peek == '.' && peek1.isDigit then
+        isFloat = true
+        next
       else if !peek.isDigit then numberEnded = true
       else next
     if isFloat then
       while !atEnd && !numberEnded do
         if !peek.isDigit then numberEnded = true
+        else next
       try
         add(Token.FLOAT(pos, lexeme.toFloat)); ok
       catch

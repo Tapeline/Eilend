@@ -28,7 +28,7 @@ def pTyUnion: Parser[TyExpr.Union] =
 def pTyPrim: Parser[TyExpr] =
   pTyTuple <|> pTyName <|> pTyEmpty
 
-def pTyEmpty: Parser[TyExpr.Empty] =
+def pTyEmpty: Parser[TyExpr] =
   tok[MINUS]
     .map(tok => TyExpr.Empty(tok.pos))
 
@@ -112,11 +112,12 @@ def pArgDef: Parser[ArgDef] =
 
 def pExpr: Parser[Expr] =
   pSeq <|> pIf <|> pWhile <|> pAssign <|> pEquality
-  
+
 def pSeq: Parser[Expr.Seq] =
   for
-    beginTok <- tok[LBRACE] 
-    seq <- oneOrMoreSeparatedBy[Expr, COMMA](pExpr <|> pVarDecl, tok[COMMA])
+    beginTok <- tok[LBRACE]
+    //seq <- oneOrMoreSeparatedBy[Expr, COMMA](pExpr <|> pVarDecl <|> pInferringVarDecl, tok[COMMA])
+    seq <- zeroOrMore[Expr](pExpr <|> pVarDecl <|> pInferringVarDecl)
     _ <- tok[RBRACE]
   yield Expr.Seq(beginTok.pos, seq)
 
@@ -129,6 +130,14 @@ def pVarDecl: Parser[Expr.VarDecl] =
     _ <- tok[ASSIGN]
     expr <- pExpr
   yield Expr.VarDecl(declTok.pos, id.id, ty, expr)
+
+def pInferringVarDecl: Parser[Expr.InferringVarDecl] =
+  for
+    declTok <- kw("var")
+    id <- tok[ID]
+    _ <- tok[ASSIGN]
+    expr <- pExpr
+  yield Expr.InferringVarDecl(declTok.pos, id.id, expr)
 
 def pWhile: Parser[Expr.While] =
   for
@@ -213,10 +222,10 @@ def pCall: Parser[Expr] =
       callee <- pPrimary
       args <- pTuple
     yield Expr.Call(callee.pos, callee, args.items)
-  ) <|> pPrimary
+    ) <|> pPrimary
 
 def pPrimary: Parser[Expr] =
-  pTuple <|> pDo <|> pBool <|> pInt <|> pFloat <|> pStr <|> pName
+  pParenthesised <|> pTuple <|> pDo <|> pBool <|> pInt <|> pFloat <|> pStr <|> pUnit <|> pHandlerDecl <|> pHandle <|> pName
 
 def pDo: Parser[Expr.Do] =
   for
@@ -227,12 +236,41 @@ def pDo: Parser[Expr.Do] =
     args <- pTuple
   yield Expr.Do(doTok.pos, eff.id, op.id, args.items)
 
+def pHandlerDecl: Parser[Expr.HandlerDecl] =
+  for
+    declTok <- kw("on")
+    effName <- tok[ID]
+    opHandlers <- (tok[LBRACE] -/> zeroOrMore[OpHandlerDecl](pOpHandlerDecl) </- tok[RBRACE])
+  yield Expr.HandlerDecl(declTok.pos, effName.id, opHandlers)
+
+def pOpHandlerDecl: Parser[OpHandlerDecl] =
+  for
+    opName <- tok[ID]
+    args <- (tok[LPAR] -/> zeroOrMoreSeparatedBy[Expr.Id, COMMA](pName, tok[COMMA]) </- tok[RPAR])
+    _ <- tok[ASSIGN]
+    body <- pExpr
+  yield OpHandlerDecl(opName.pos, opName.id, args.collect(_.id), body)
+
+def pParenthesised: Parser[Expr] =
+  tok[LPAR] -/> pExpr </- tok[RPAR]
+
+def pHandle: Parser[Expr.Handle] =
+  for
+    handleTok <- kw("with")
+    handlerExpr <- pExpr
+    compExpr <- pExpr
+  yield Expr.Handle(handleTok.pos, handlerExpr, compExpr)
+
 def pTuple: Parser[Expr.Tuple] =
   for
     beginTok <- tok[LPAR]
     items <- zeroOrMoreSeparatedBy[Expr, COMMA](pExpr, tok[COMMA])
     _ <- tok[RPAR]
   yield Expr.Tuple(beginTok.pos, items)
+
+def pUnit: Parser[Expr.UnitV] =
+  kw("unit")
+    .map(tok => Expr.UnitV(tok.pos))
 
 def pBool: Parser[Expr.BoolV] =
   tok[BOOL]
@@ -264,5 +302,10 @@ def pProgramDef: Parser[ProgramDef] =
 
 def runParser(tokens: Array[Token]): Either[ParserError, ProgramDef] =
   pProgramDef.parse(OffsetSource(tokens, 0)) match
-    case ParseResult.Success(result, newSrc) => Right(result)
+    case ParseResult.Success(result, newSrc) =>
+      if newSrc.i < newSrc.src.length then
+        runParser(newSrc.src.slice(newSrc.i, newSrc.src.length)) match
+          case Left(value) => Left(value)
+          case Right(value) => Left(ParserError(newSrc.src(newSrc.i).pos, "Somehow extra program was read"))
+      else Right(result)
     case ParseResult.Failure(message, pos) => Left(ParserError(pos, message))

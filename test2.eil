@@ -1,7 +1,9 @@
-type X = Y | Z
+type X =  Y | Z
 
 effect Console =
     op print(x: Int) -> Unit / -
+
+forall (type T <: Any) fn id(x: T) -> T = x
 
 fn fac(n: Int) -> Int / - = {
     var r = 1

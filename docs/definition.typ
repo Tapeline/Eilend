@@ -1,4 +1,4 @@
-#set page(paper: "a4", numbering: "1")
+ #set page(paper: "a4", numbering: "1")
 #set text(font: "New Computer Modern", lang: "ru")
 #set par(justify: true)
 #set heading(numbering: "1.")
@@ -254,7 +254,59 @@ judge(
 )
 $
 
-== Effect manipulation
+== Effect manipulation (old)
+
+$
+judge(
+    "T-Do",
+    Sigma follows E."op" : (tau_1, ..., tau_n) -> tau_"res" "/" eps_"eff" \
+    hastype (chi_A_1, ..., chi_A_n) : (tau_A_1, ..., tau_A_n) "/" eps_"args" quad
+    (tau_A_1, ..., tau_A_n) = (tau_1, ..., tau_n),
+    hastype "do" E."op"( chi_A_1, ..., chi_A_n ) : tau_"res" "/" eps_"eff" union eps_"args"
+)
+$
+$
+judge(
+    "T-Handle",
+    hastype chi_"handler" : ([E] -> tau_"handler" "/" eps_"on handle") "/" eps_"handler" \
+    hastype chi_"eff" : tau_"res" "/" eps_"eff" quad tau_"res" = tau_"handler"  quad E in eps_"eff",
+    hastype "with" chi_"handler" space chi_"eff" : tau_"res" "/" eps_"eff" union eps_"handler" union eps_"on handle" backslash E
+)
+$
+$
+judge(
+    "T-Handler",
+    Sigma follows E = {"op"_1(tau_1_1, ..., tau_1_m) -> tau_1_"ret" "/" eps_1, ..., "op"_n(tau_n_1, ..., tau_n_m) -> tau_n_"ret" "/" eps_n} \
+    forall i in 1...n: h_i = "op"_i(A_i_1, ..., A_i_m) = chi_(h i) : hastype chi_(h i) : tau_i_"ret" "/" eps_i \
+    h_"return" (R) = chi_"return" : hastype chi_"return" : ?,
+    hastype
+)
+$
+
+== Effect manipulation (new)
+
+$
+judge(
+    "T-Handler",
+    Sigma follows E = {"op"_1(tau_(1,1), ..., tau_(1,m_1)) -> tau_(1,"ret") "/" eps_1, ..., "op"_k(tau_(k,1), ..., tau_(k,m_k)) -> tau_(k,"ret") "/" eps_k} \
+    forall i in 1...k: Gamma'_i\;Delta\;Sigma follows chi_(h i) : tau_"out" "/" eps_(h i) \
+    "where" Gamma'_i = (Gamma, A_(i,1) : tau_(i,1), ..., A_(i,m_i) : tau_(i,m_i), "resume" : ((tau_(i,"ret")) -> tau_"out" "/" (eps_"rest" union eps_"on handle"))) \
+    (Gamma, X : tau_"in")\; Delta\; Sigma follows chi_"return" : tau_"out" "/" eps_"ret" quad
+    eps_"on handle" = eps_"ret" union union.big_(i=1)^k eps_(h i),
+    hastype "on" E { h_1 space ... space h_k space h_"return" } : ([E] (tau_"in" "/" eps_"rest") -> tau_"out" "/" eps_"on handle") "/" emptyset
+)
+$
+$
+judge(
+    "T-Handle",
+    hastype chi_"handler" : ([E] (tau_"in" "/" eps_"rest") -> tau_"out" "/" eps_"on handle") "/" eps_"handler" \
+    hastype chi_"eff" : tau_"res" "/" eps_"eff" quad
+    tau_"res" = tau_"in" quad
+    E in eps_"eff" quad
+    eps_"rest" = eps_"eff" backslash {E},
+    hastype "with" chi_"handler" space chi_"eff" : tau_"out" "/" (eps_"eff" backslash {E}) union eps_"handler" union eps_"on handle"
+)
+$
 
 = Subtyping relations
 

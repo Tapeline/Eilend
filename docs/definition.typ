@@ -11,6 +11,7 @@
 #title[Type-and-effect system for Eilend programming language]
 #v(2em)
 
+
 = Denotation
 
 $

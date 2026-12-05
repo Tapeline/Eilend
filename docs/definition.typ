@@ -336,13 +336,13 @@ judge(
 )
 $
 
-== Computation subtyping
+== Value subtyping
 
 $
 judge(
     "Sub-Fn",
     forall i in 1...n: s_i <: tau_i quad
-    eps_1 subset.eq eps_2,
+    eps_1 subset.eq eps_2 quad s_r <: tau_r,
     ((tau_1, ..., tau_n) -> s_r "/" eps_1) <: ((s_1, ..., s_n) -> tau_r "/" eps_2)
 )
 $
@@ -356,39 +356,66 @@ $
 $
 judge(
     "Sub-Tuple",
-    forall i in 1...n: s_i <: tau_i quad eps_2 subset.eq eps_1,
-    (s_1,...,s_n) "/" eps_2 <: (tau_1,...tau_n) "/" eps_1
+    forall i in 1...n: s_i <: tau_i,
+    (s_1,...,s_n) <: (tau_1,...tau_n)
 )
 $
 $
 judge(
     "Sub-Union",
-    {s_1, ..., s_n} subset.eq {tau_1, ..., tau_m} quad eps_2 subset.eq eps_1,
-    (s_1 | ... | s_n) "/" eps_2 <: (tau_1 | ... | tau_m) "/" eps_1
+    forall i in 1...n: s_i <: tau,
+    (s_1 | ... | s_n) <: tau
 )
 $
 $
 judge(
     "Sub-Union-Single",
-    tau in {s_1, ..., s_n} quad eps_2 subset.eq eps_1,
-    (s_1 | ... | s_n) "/" eps_2 <: tau "/" eps_1
+    exists tau_i in {tau_1, ..., tau_n}: s <: tau_i,
+    s <: (tau_1 | ... | tau_n)
 )
 $
 
 = Equivalence relations
 
+== Base axiomatic
+
+$
+judge(
+    "Eqv-Refl",
+    forall tau,
+    tau equiv tau
+)
+$
+$
+judge(
+    "Eqv-Symm",
+    tau_1 equiv tau_2,
+    tau_2 equiv tau_1
+)
+$
+$
+judge(
+    "Eqv-Trans",
+    tau_1 equiv tau_2 quad tau_2 equiv tau_3,
+    tau_1 equiv tau_3
+)
+$
+
+
+== Type equivalence
+
 $
 judge(
     "Eqv-Union",
-    {tau_A_1, ..., tau_A_n} = {tau_B_1, ..., tau_B_m} quad eps_A = eps_B,
-    (tau_A_1 | ... | tau_A_n) "/" eps_A equiv (tau_B_1 | ... | tau_B_n) "/" eps_B
+    {tau_A_1, ..., tau_A_n} = {tau_B_1, ..., tau_B_m},
+    (tau_A_1 | ... | tau_A_n) equiv (tau_B_1 | ... | tau_B_n)
 )
 $
 $
 judge(
     "Eqv-Tuple",
     forall i in 1...n: tau_A_i equiv tau_B_i quad eps_A = eps_B,
-    (tau_A_1, ..., tau_A_n) "/" eps_A equiv (tau_B_1, ..., tau_B_n) "/" eps_B
+    (tau_A_1, ..., tau_A_n) equiv (tau_B_1, ..., tau_B_n)
 )
 $
 

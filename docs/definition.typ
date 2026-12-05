@@ -262,13 +262,13 @@ judge(
     "T-Handler",
     Sigma follows E = {"op"_1 (tau_1_1, ..., tau_1_m_1) -> tau_1_"ret" "/" eps_1, ...,
         "op"_k (tau_k_1, ..., tau_k_m_k) -> tau_k_"ret" "/" eps_k} \
-    forall i in 1...k: Gamma'_i\;Delta\;Sigma follows
-        chi_(h i) : tau_"out"_i "/" eps_(h i) \
+    forall i in 1...k: h_i = ("op"_i (A_i_1, ..., A_i_m_i) = chi_(h i)) quad
+        Gamma'_i\;Delta\;Sigma follows chi_(h i) : tau_"out" "/" eps_(h i) \
     "where" Gamma'_i = (Gamma, A_i_1 : tau_i_1, ..., A_i_m_i : tau_i_m_i,
         "resume" : ((tau_i_"ret") -> tau_"out" "/" (eps_"in" union eps_"on handle"))) \
-    (Gamma, X : tau_"in")\; Delta\; Sigma follows
-        chi_"return" : tau_"out" "/" eps_"on handle" quad
-    eps_"on handle" = eps_"ret" union union.big_(i=1)^k eps_(h i),
+    h_"return" = ("return" X = chi_"return") quad
+        (Gamma, X : tau_"in")\; Delta\; Sigma follows chi_"return" : tau_"out" "/" eps_"ret" \
+    eps_"ret" union union.big_(i=1)^k eps_(h i) subset.eq eps_"on handle",
     ///
     hastype "on" E { h_1 space ... space h_k space h_"return" } :
         ([E, tau_"in" "/" eps_"in"] -> tau_"out" "/" eps_"on handle") "/" emptyset

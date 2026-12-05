@@ -4,7 +4,7 @@
 #set heading(numbering: "1.")
 #set quote(block: true)
 #let eps = $epsilon$
-#let judge(name, from, conclusion) = $(from)/(conclusion) quad "[" name "]"$
+#let judge(name, from, conclusion) = $(from)/(conclusion) quad "[" name "]" \ \ \ $
 #let follows = $tack.r$
 #let hastype = $Gamma;Delta;Sigma follows$
 
@@ -39,7 +39,7 @@ $
 == Expressions
 
 $
-chi ::=& Lambda_"Int" | Lambda_"Float" | Lambda_"String" | "true" | "false" | "unit" & "literals" \
+chi ::=& Lambda_"Int" | Lambda_"Float" | Lambda_"Str" | "true" | "false" | "unit" & "literals" \
     |& X & "identifier" \
     |& { chi_1 space chi_2 space ... space chi_n } & "sequence" \
     |& "var" X : tau = chi & "typed var decl" \
@@ -93,6 +93,16 @@ Delta & - "type alias context" \
 Sigma & - "effect context"
 $
 
+Contexts are populated before the checking with top-level definitions:
+
+$
+"type" T = tau & ==> Delta' = Delta, (T mapsto tau) \
+"fn" F (A_1 : tau_1, ..., A_n : tau_n) -> tau_r "/" eps = chi & ==> Gamma' = Gamma, (F mapsto (A_1 : tau_1, ..., A_n : tau_n) -> tau_r "/" eps) \
+"effect" E = D_"op"_1 | ... | D_"op"_k & ==> Sigma', (E mapsto {D_"op"_1, ..., D_"op"_k})
+$
+
+Function body $chi$ is not checked in the population phase.
+
 = Typing rules
 
 == Simple
@@ -113,9 +123,9 @@ judge(
 $
 $
 judge(
-    "T-String",
+    "T-Str",
     "",
-    hastype Lambda_"String" : "String" "/" emptyset
+    hastype Lambda_"Str" : "Str" "/" emptyset
 )
 $
 $
@@ -140,7 +150,7 @@ $
 judge(
     "T-Tuple",
     hastype chi_1 : tau_1 "/" eps_1 space ... space hastype chi_n : tau_n "/" eps_n,
-    hastype (chi_1, ..., chi_n) : (tau_1, ..., tau_n) "/" union.big_(i=1)^n eps_n
+    hastype (chi_1, ..., chi_n) : (tau_1, ..., tau_n) "/" union.big_(i=1)^n eps_i
 )
 $
 
@@ -163,8 +173,9 @@ $
 $
 judge(
     "T-Seq",
-    hastype chi_1 : tau_1 "/" eps_1 space ... space hastype chi_n : tau_n "/" eps_n,
-    hastype {chi_1 space chi_2 space ... space chi_n} : tau_n "/" union.big_(i=1)^n eps_n
+    (hastype chi_1 : tau_1 "/" eps_1) tack.l Gamma' \
+    Gamma'\;Delta\;Sigma follows {chi_2 space ... space chi_n} : tau_n "/" eps_"rest",
+    hastype {chi_1 space chi_2 space ... space chi_n} : tau_n "/" eps_1 union eps_"rest"
 )
 $
 
@@ -186,8 +197,10 @@ judge(
 $
 $
 judge(
-    "T-Arithmentic",
-    hastype chi_1 : tau_1 "/" eps_1 quad hastype chi_2 : tau_2 "/" eps_2 quad \ tau in {"Int", "Float"} quad "binop" in {+,-,*,"/"},
+    "T-Arithmetic",
+    hastype chi_1 : tau_1 "/" eps_1 quad hastype chi_2 : tau_2 "/" eps_2 \
+    tau_1 = tau_2 = tau in {"Int", "Float"} quad
+    "binop" in {+,-,*,"/"},
     hastype chi_1 "binop" chi_2 : tau "/" eps_1 union eps_2
 )
 $
@@ -218,7 +231,7 @@ judge(
     hastype chi_"callee" : ((tau_1, ..., tau_n) -> tau_r "/" eps_"call") "/" eps_"expr" \
     hastype (chi_A_1, ..., chi_A_n) : (tau_A_1, ..., tau_A_n) "/" eps_"args" \
     (tau_1, ..., tau_n) = (tau_A_1, ..., tau_A_n),
-    chi_"callee"(chi_A_1, ..., chi_A_n) : tau_r "/" eps_"call" union eps_"expr" union eps_"args"
+    hastype chi_"callee"(chi_A_1, ..., chi_A_n) : tau_r "/" eps_"call" union eps_"expr" union eps_"args"
 )
 $
 
@@ -229,7 +242,7 @@ judge(
     "T-Var-Decl",
     hastype chi : tau "/" eps quad tau = tau_"decl",
     hastype ("var" X : tau = chi) : tau_"decl" "/" eps \
-    "also" Gamma = Gamma union (X mapsto tau_"decl")
+    "also" Gamma' = Gamma\, (X mapsto tau_"decl")
 )
 $
 $
@@ -237,21 +250,21 @@ judge(
     "T-Inferred-Var-Decl",
     hastype chi : tau "/" eps quad tau,
     hastype ("var" X : tau = chi) : tau "/" eps \
-    "also" Gamma = Gamma union (X mapsto tau)
+    "also" Gamma' = Gamma\, (X mapsto tau)
 )
 $
 $
 judge(
     "T-Var",
-    Gamma follows X : tau,
-    Gamma follows X : tau
+    X : tau in Gamma,
+    hastype X : tau "/" emptyset
 )
 $
 $
 judge(
     "T-Assign",
-    Gamma follows X : tau_"var" quad chi : tau quad tau = tau_"var",
-    Gamma follows (X = chi) : tau
+    Gamma follows X : tau_"var" quad chi : tau "/" eps quad tau = tau_"var",
+    hastype (X = chi) : tau "/" eps
 )
 $
 
@@ -277,11 +290,10 @@ $
 $
 judge(
     "T-Handle",
-    hastype chi_"handler" : ([E] (tau_"in" "/" eps_"rest") -> tau_"out" "/" eps_"on handle") "/" eps_"handler" \
+    hastype chi_"handler" : ([E, tau_"in" "/" eps_"in") -> tau_"out" "/" eps_"on handle") "/" eps_"handler" \
     hastype chi_"eff" : tau_"res" "/" eps_"eff" quad
     tau_"res" = tau_"in" quad
-    E in eps_"eff" quad
-    eps_"rest" = eps_"eff" backslash {E},
+    eps_"eff" subset.eq eps_"in",
     hastype "with" chi_"handler" space chi_"eff" : tau_"out" "/" (eps_"eff" backslash {E}) union eps_"handler" union eps_"on handle"
 )
 $

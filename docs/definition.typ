@@ -199,7 +199,7 @@ $
 judge(
     "T-Arithmetic",
     hastype chi_1 : tau_1 "/" eps_1 quad hastype chi_2 : tau_2 "/" eps_2 \
-    tau_1 = tau_2 = tau in {"Int", "Float"} quad
+    tau_1 equiv tau_2 equiv tau in {"Int", "Float"} quad
     "binop" in {+,-,*,"/"},
     hastype chi_1 "binop" chi_2 : tau "/" eps_1 union eps_2
 )
@@ -230,7 +230,7 @@ judge(
     "T-Call",
     hastype chi_"callee" : ((tau_1, ..., tau_n) -> tau_r "/" eps_"call") "/" eps_"expr" \
     hastype (chi_A_1, ..., chi_A_n) : (tau_A_1, ..., tau_A_n) "/" eps_"args" \
-    (tau_1, ..., tau_n) = (tau_A_1, ..., tau_A_n),
+    (tau_1, ..., tau_n) equiv (tau_A_1, ..., tau_A_n),
     hastype chi_"callee"(chi_A_1, ..., chi_A_n) : tau_r "/" eps_"call" union eps_"expr" union eps_"args"
 )
 $
@@ -240,7 +240,7 @@ $
 $
 judge(
     "T-Var-Decl",
-    hastype chi : tau "/" eps quad tau = tau_"decl",
+    hastype chi : tau "/" eps quad tau equiv tau_"decl",
     hastype ("var" X : tau = chi) : tau_"decl" "/" eps \
     "also" Gamma' = Gamma\, (X mapsto tau_"decl")
 )
@@ -263,7 +263,7 @@ $
 $
 judge(
     "T-Assign",
-    Gamma follows X : tau_"var" quad chi : tau "/" eps quad tau = tau_"var",
+    Gamma follows X : tau_"var" quad chi : tau "/" eps quad tau equiv tau_"var",
     hastype (X = chi) : tau "/" eps
 )
 $
@@ -279,7 +279,7 @@ judge(
         Gamma'_i\;Delta\;Sigma follows chi_(h i) : tau_"out" "/" eps_(h i) \
     "where" Gamma'_i = (Gamma, A_i_1 : tau_i_1, ..., A_i_m_i : tau_i_m_i,
         "resume" : ((tau_i_"ret") -> tau_"out" "/" (eps_"in" union eps_"on handle"))) \
-    h_"return" = ("return" X = chi_"return") quad
+    h_"return" = (-> X = chi_"return") quad
         (Gamma, X : tau_"in")\; Delta\; Sigma follows chi_"return" : tau_"out" "/" eps_"ret" \
     eps_"ret" union union.big_(i=1)^k eps_(h i) subset.eq eps_"on handle",
     ///
@@ -292,24 +292,109 @@ judge(
     "T-Handle",
     hastype chi_"handler" : ([E, tau_"in" "/" eps_"in") -> tau_"out" "/" eps_"on handle") "/" eps_"handler" \
     hastype chi_"eff" : tau_"res" "/" eps_"eff" quad
-    tau_"res" = tau_"in" quad
+    tau_"res" equiv tau_"in" quad
     eps_"eff" subset.eq eps_"in",
     hastype "with" chi_"handler" space chi_"eff" : tau_"out" "/" (eps_"eff" backslash {E}) union eps_"handler" union eps_"on handle"
 )
 $
+
 $
 judge(
     "T-Do",
     Sigma follows E."op" : (tau_1, ..., tau_n) -> tau_"res" "/" eps_"eff" \
     hastype (chi_A_1, ..., chi_A_n) : (tau_A_1, ..., tau_A_n) "/" eps_"args" quad
-    (tau_A_1, ..., tau_A_n) = (tau_1, ..., tau_n),
+    (tau_A_1, ..., tau_A_n) equiv (tau_1, ..., tau_n),
     hastype "do" E."op"( chi_A_1, ..., chi_A_n ) : tau_"res" "/" eps_"eff" union eps_"args" union {E}
 )
 $
 
 = Subtyping relations
 
+For the purposes of subtyping relations definitions, $s$ and $tau$ both denote types.
+
+== Base axiomatic
+
+$
+judge(
+    "Sub-Refl",
+    forall tau,
+    tau <: tau
+)
+$
+$
+judge(
+    "Sub-Trans",
+    tau_1 <: tau_2 quad tau_2 <: tau_3,
+    tau_1 <: tau_3
+)
+$
+$
+judge(
+    "Sub-Bot",
+    forall tau,
+    "Bot" <: tau
+)
+$
+
+== Computation subtyping
+
+$
+judge(
+    "Sub-Fn",
+    forall i in 1...n: s_i <: tau_i quad
+    eps_1 subset.eq eps_2,
+    ((tau_1, ..., tau_n) -> s_r "/" eps_1) <: ((s_1, ..., s_n) -> tau_r "/" eps_2)
+)
+$
+$
+judge(
+    "Sub-Handler",
+    "",
+    ""
+)
+$
+$
+judge(
+    "Sub-Tuple",
+    forall i in 1...n: s_i <: tau_i quad eps_2 subset.eq eps_1,
+    (s_1,...,s_n) "/" eps_2 <: (tau_1,...tau_n) "/" eps_1
+)
+$
+$
+judge(
+    "Sub-Union",
+    {s_1, ..., s_n} subset.eq {tau_1, ..., tau_m} quad eps_2 subset.eq eps_1,
+    (s_1 | ... | s_n) "/" eps_2 <: (tau_1 | ... | tau_m) "/" eps_1
+)
+$
+$
+judge(
+    "Sub-Union-Single",
+    tau in {s_1, ..., s_n} quad eps_2 subset.eq eps_1,
+    (s_1 | ... | s_n) "/" eps_2 <: tau "/" eps_1
+)
+$
+
+= Equivalence relations
+
+$
+judge(
+    "Eqv-Union",
+    {tau_A_1, ..., tau_A_n} = {tau_B_1, ..., tau_B_m} quad eps_A = eps_B,
+    (tau_A_1 | ... | tau_A_n) "/" eps_A equiv (tau_B_1 | ... | tau_B_n) "/" eps_B
+)
+$
+$
+judge(
+    "Eqv-Tuple",
+    forall i in 1...n: tau_A_i equiv tau_B_i quad eps_A = eps_B,
+    (tau_A_1, ..., tau_A_n) "/" eps_A equiv (tau_B_1, ..., tau_B_n) "/" eps_B
+)
+$
+
 = Operational semantics
+
+To be defined at some point later.
 
 = Notes
 

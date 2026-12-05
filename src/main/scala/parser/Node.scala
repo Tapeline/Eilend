@@ -34,7 +34,7 @@ enum Expr extends Positionable:
   case While(pos: Pos, cond: Expr, body: Expr)
   case If(pos: Pos, cond: Expr, trueBranch: Expr, falseBranch: Expr)
   case Do(pos: Pos, effName: String, opName: String, args: Array[Expr])
-  case HandlerDecl(pos: Pos, eff: String, opHandlers: Array[OpHandlerDecl])
+  case HandlerDecl(pos: Pos, inTy: TyExpr, eff: String, opHandlers: Array[OpHandlerDecl], retHandler: RetHandlerDecl)
   case Handle(pos: Pos, handler: Expr, comp: Expr)
   case Tuple(pos: Pos, items: Array[Expr])
   case Call(pos: Pos, fn: Expr, args: Array[Expr])
@@ -47,6 +47,7 @@ enum Expr extends Positionable:
   case UnitV(pos: Pos)
 
 final case class OpHandlerDecl(pos: Pos, opName: String, args: Array[String], body: Expr) extends Positionable
+final case class RetHandlerDecl(pos: Pos, arg: String, body: Expr) extends Positionable
 
 enum UnOp:
   case NEGATE

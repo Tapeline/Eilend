@@ -3,8 +3,6 @@ type X =  Y | Z
 effect Console =
     op print(x: Int) -> Unit / -
 
-forall (type T <: Any) fn id(x: T) -> T = x
-
 fn fac(n: Int) -> Int / - = {
     var r = 1
     var x = 1
@@ -23,8 +21,9 @@ fn prog() -> Int / {Console} = {
 
 
 fn main() -> Unit / - = {
-    var handler = on Console {
+    var handler = on -> Unit / Console {
         print(x) = unit
+        -> x = unit
     }
     with handler prog()
     unit

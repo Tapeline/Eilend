@@ -239,9 +239,15 @@ def pDo: Parser[Expr.Do] =
 def pHandlerDecl: Parser[Expr.HandlerDecl] =
   for
     declTok <- kw("on")
+    _ <- tok[ARROW]
+    inTyExpr <- pTyExpr
+    _ <- tok[SLASH]
     effName <- tok[ID]
-    opHandlers <- (tok[LBRACE] -/> zeroOrMore[OpHandlerDecl](pOpHandlerDecl) </- tok[RBRACE])
-  yield Expr.HandlerDecl(declTok.pos, effName.id, opHandlers)
+    _ <- tok[LBRACE]
+    opHandlers <- zeroOrMore[OpHandlerDecl](pOpHandlerDecl) 
+    retHandler <- pRetHandlerDecl 
+    _ <- tok[RBRACE]
+  yield Expr.HandlerDecl(declTok.pos, inTyExpr, effName.id, opHandlers, retHandler)
 
 def pOpHandlerDecl: Parser[OpHandlerDecl] =
   for
@@ -250,6 +256,14 @@ def pOpHandlerDecl: Parser[OpHandlerDecl] =
     _ <- tok[ASSIGN]
     body <- pExpr
   yield OpHandlerDecl(opName.pos, opName.id, args.collect(_.id), body)
+  
+def pRetHandlerDecl: Parser[RetHandlerDecl] =
+  for
+    declTok <- tok[ARROW]
+    id <- tok[ID]
+    _ <- tok[ASSIGN]
+    body <- pExpr
+  yield RetHandlerDecl(declTok.pos, id.id, body)
 
 def pParenthesised: Parser[Expr] =
   tok[LPAR] -/> pExpr </- tok[RPAR]

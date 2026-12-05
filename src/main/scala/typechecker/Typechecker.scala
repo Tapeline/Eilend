@@ -26,7 +26,7 @@ private def unionify(tys: Array[Ty]) =
 def typeof(term: Expr, ctx: CompoundCtx): CheckedComp =
   val typeofInThisCtx = t => typeof(t, ctx)
   term match
-    case Expr.HandlerDecl(pos, effName, opHandlers) =>
+    case Expr.HandlerDecl(pos, inTy, effName, opHandlers, retHandler) =>
       ctx.effs.tryFind(effName) match
         case Some(eff) =>
           val providedOps = opHandlers.map(_.opName).toSet
@@ -37,8 +37,9 @@ def typeof(term: Expr, ctx: CompoundCtx): CheckedComp =
             case Some(opMap) =>
               for
                 checkedOps <- opMap.mapM { case (handler, op) =>
+                  val resumeTy = Ty.Fn(op.args, )
                   for
-                    handlerComp <- typeof(handler.body, ctx.bindAllVars(handler.args.zip(op.args)))
+                    handlerComp <- typeof(handler.body, ctx.bindAllVars(handler.args.zip(op.args)).bindFn("resume", ))
                     _ <- if handlerComp.ty != op.ret then handler.fail(s"Return type should be ${op.ret}")
                       else ok(handlerComp)
                   yield (handler, op, handlerComp)
@@ -138,7 +139,6 @@ def typeof(term: Expr, ctx: CompoundCtx): CheckedComp =
           case (Ty.Str, BinOp.ADD, Ty.Str) => ok(Ty.Str)
           case (_, BinOp.EQ | BinOp.NEQ, _) => ok(Ty.Bool)
           case (Ty.Float | Ty.Int, BinOp.LT | BinOp.GT | BinOp.GTE | BinOp.LTE, Ty.Float | Ty.Int) => ok(Ty.Bool)
-          //case (Ty.Handler(forEff1, ret1, eff1), BinOp.ADD, TyHandler(forEff2, ret2, eff2)) => ok()
           case _ => term.fail(s"Operator $op is not defined for $lComp, $rComp")
       yield Comp(resComp.ty, lComp.eff ++ rComp.eff)
 

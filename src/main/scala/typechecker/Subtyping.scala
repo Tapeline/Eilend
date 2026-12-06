@@ -8,12 +8,17 @@ extension (s: Ty) def <= (t: Ty): Boolean =
       sItems <= tItems
     case (Ty.Fn(sArgs, sRet, sEff), Ty.Fn(tArgs, tRet, tEff)) =>
       tArgs <= sArgs && sEff <= tEff && sRet <= tRet
+    case (Ty.Handler(sEff, sInTy, sInEff, sOutTy, sOutEff), Ty.Handler(tEff, tInTy, tInEff, tOutTy, tOutEff)) =>
+      sEff == tEff &&
+        tInTy <= sInTy &&
+        tInEff <= sInEff &&
+        sOutTy <= tOutTy &&
+        sOutEff <= tOutEff
     case (Ty.Union(items), _) =>
       items.forall(s_i => s_i <= t)
     case (_, Ty.Union(items)) =>
       items.exists(t_i => s <= t_i)
     case _ => s === t
-// TODO [Sub-Handler]
 
 extension (e1: EffRow) def <= (e2: EffRow): Boolean =
   e1.effs.forall(e1_i => e2.effs.contains(e1_i))

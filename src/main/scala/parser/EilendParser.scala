@@ -239,21 +239,21 @@ def pDo: Parser[Expr.Do] =
 def pHandlerDecl: Parser[Expr.HandlerDecl] =
   for
     declTok <- kw("on")
+    effName <- tok[ID]
     _ <- tok[ARROW]
     inTyExpr <- pTyExpr
     _ <- tok[SLASH]
-    effName <- tok[ID]
+    inEffExpr <- pEffTyExpr
     _ <- tok[LBRACE]
-    opHandlers <- zeroOrMore[OpHandlerDecl](pOpHandlerDecl) 
-    retHandler <- pRetHandlerDecl 
+    opHandlers <- zeroOrMore[OpHandlerDecl](pOpHandlerDecl)
+    retHandler <- pRetHandlerDecl
     _ <- tok[RBRACE]
-  yield Expr.HandlerDecl(declTok.pos, inTyExpr, effName.id, opHandlers, retHandler)
+  yield Expr.HandlerDecl(declTok.pos, effName.id, inTyExpr, inEffExpr, opHandlers, retHandler)
 
 def pOpHandlerDecl: Parser[OpHandlerDecl] =
   for
     opName <- tok[ID]
     args <- (tok[LPAR] -/> zeroOrMoreSeparatedBy[Expr.Id, COMMA](pName, tok[COMMA]) </- tok[RPAR])
-    _ <- tok[ASSIGN]
     body <- pExpr
   yield OpHandlerDecl(opName.pos, opName.id, args.collect(_.id), body)
   
@@ -318,8 +318,8 @@ def runParser(tokens: Array[Token]): Either[ParserError, ProgramDef] =
   pProgramDef.parse(OffsetSource(tokens, 0)) match
     case ParseResult.Success(result, newSrc) =>
       if newSrc.i < newSrc.src.length then
-        runParser(newSrc.src.slice(newSrc.i, newSrc.src.length)) match
-          case Left(value) => Left(value)
-          case Right(value) => Left(ParserError(newSrc.src(newSrc.i).pos, "Somehow extra program was read"))
+        pProgramDef.parse(newSrc) match
+          case ParseResult.Failure(message, pos) => Left(ParserError(pos, message))
+          case ParseResult.Success(v, _) => Left(ParserError(newSrc.src(newSrc.i).pos, s"Somehow extra program was read: $v"))
       else Right(result)
     case ParseResult.Failure(message, pos) => Left(ParserError(pos, message))

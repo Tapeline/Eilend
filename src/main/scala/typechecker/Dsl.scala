@@ -38,6 +38,11 @@ def requireFnTy(using pos: Pos)(ty: Ty): Checked[Ty.Fn] =
     case fn: Ty.Fn => ok(fn)
     case _ => fail(s"$ty is not a function")
 
+def requireHandlerTy(using pos: Pos)(ty: Ty): Checked[Ty.Handler] =
+  ty match
+    case h: Ty.Handler => ok(h)
+    case _ => fail(s"$ty is not a handler")
+
 extension (t1: Ty)
   infix def shouldBeSubtypeOf(using pos: Pos)(t2: Ty): Checked[Ty] =
     if t1 <= t2 then ok(t1) else fail(s"expected $t1 <: $t2")

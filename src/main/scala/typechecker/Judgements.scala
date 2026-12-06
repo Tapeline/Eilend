@@ -1,7 +1,7 @@
 package dev.tapeline.eilend
 package typechecker
 
-import parser.{Expr, UnOp, BinOp}
+import parser.{BinOp, Expr, OpHandlerDecl, UnOp}
 
 def typeof(using ctx: CompoundCtx)(term: Expr): Checked[Comp] =
   given Pos = term.pos
@@ -19,7 +19,7 @@ def typeof(using ctx: CompoundCtx)(term: Expr): Checked[Comp] =
         compCond <- typeof(xCond) assuredThat (c => c.ty shouldBeSubtypeOf Ty.Bool)
         comp1 <- typeof(x1)
         comp2 <- typeof(x2)
-      yield union(comp1.ty, comp2.ty) / (comp1.eff ++ comp2.eff)
+      yield union(comp1.ty, comp2.ty) / (comp1.eff ++ comp2.eff ++ compCond.eff)
 
     case Expr.While(_, xCond, xBody) =>
       for
@@ -40,7 +40,7 @@ def typeof(using ctx: CompoundCtx)(term: Expr): Checked[Comp] =
       typeof(x) assuredThat (c => c.ty shouldBeSubtypeOf union(Ty.Int, Ty.Float))
 
     case Expr.Unary(_, UnOp.NOT, x) =>
-      typeof(x) assuredThat (c => c.ty shouldBeEquivTo Ty.Bool)
+      typeof(x) assuredThat (c => c.ty shouldBeSubtypeOf Ty.Bool)
 
     case Expr.Binary(_, BinOp.ADD | BinOp.SUB | BinOp.MUL | BinOp.DIV, x1, x2) =>
       for
@@ -93,7 +93,25 @@ def typeof(using ctx: CompoundCtx)(term: Expr): Checked[Comp] =
         compsArgs <- xArgs.mapM(typeof) assuredThat (cs => Ty.Tuple(cs.tys) shouldBeSubtypeOf Ty.Tuple(op.args))
       yield op.ret / (compsArgs.unitedEff ++ op.eff + EffTy(effName))
 
+    case Expr.Handle(_, xHandler, xEffectful) =>
+      for
+        compHandler <- typeof(xHandler)
+        tyHandler <- requireHandlerTy(compHandler.ty)
+        compEffectful <- typeof(xEffectful)
+        consumedEffectful = compEffectful.eff - EffTy(tyHandler.forEff)
+        _ <- compEffectful.ty shouldBeSubtypeOf tyHandler.inTy
+        _ <- consumedEffectful shouldBeSubsetOf tyHandler.inEff
+      yield tyHandler.outTy / (consumedEffectful ++ compHandler.eff ++ tyHandler.outEff)
 
+    case Expr.HandlerDecl(_, effName, inTyExpr, inEffExpr, opHandlers, retHandler) =>
+      val inEff = eval(inEffExpr)
+      for
+        targetEff <- requireBoundEff(effName)
+        inTy <- eval(inTyExpr)
+        opMappings <- ensureMatchingOps(targetEff, opHandlers)
+        retComp <- typeof(using ctx.bindVal(retHandler.arg, inTy))(retHandler.body)
+        finComp <- tryResolveHandlerOut(opMappings, retComp, inEff, retComp.ty, retComp.eff, opHandlers.length + 1)
+      yield Ty.Handler(effName, inTy, inEff, finComp.ty, finComp.eff) / noEff
 
 private def maybeBindInSeq(using ctx: CompoundCtx)(term: Expr, ty: Ty): Checked[CompoundCtx] =
   given Pos = term.pos
@@ -106,3 +124,39 @@ private def union(ty1: Ty, rest: Ty*): Ty =
   if rest.isEmpty then ty1 else
     val u = Ty.Union(Array(ty1) ++ rest)
     if u === ty1 then ty1 else u
+
+private def ensureMatchingOps(using pos: Pos)(eff: Eff, handlers: Array[OpHandlerDecl]): Checked[Array[(EffOp, OpHandlerDecl)]] =
+  eff.ops.mapO(needed => handlers.find(_.opName == needed.name).map((needed, _))) match
+    case None =>
+      fail(s"not all needed ops are present: ${eff.ops.map(_.name).toSet - handlers.map(_.opName).toSet} are missing")
+    case Some(mapping) =>
+      mapping.mapM((decl, prov) =>
+        if decl.args.length != prov.args.length then fail(s"$decl arity does not match $prov") else ok((decl, prov)))
+
+private def tryResolveHandlerOut(using ctx: CompoundCtx, pos: Pos)(
+  opHandlers: Array[(EffOp, OpHandlerDecl)],
+  retComp: Comp,
+  inEff: EffRow,
+  curOutTy: Ty,
+  curOutEff: EffRow,
+  tyStepsLeft: Int
+): Checked[Comp] =
+  for
+    opComps <- opHandlers.mapM((op, h) =>
+      typeof(
+        using ctx.bindAllVals(h.args zip op.args)
+        .bindVal("resume", Ty.Fn(Array(op.ret), curOutTy, inEff ++ curOutEff))
+      )(h.body))
+    nextOutTy = union(retComp.ty, opComps.tys*)
+    nextOutEff = retComp.eff ++ opComps.unitedEff
+    res <-
+      if nextOutTy <= curOutTy && nextOutEff <= curOutEff then
+        ok(curOutTy / curOutEff)
+      else if !(nextOutTy <= curOutTy) && tyStepsLeft <= 0 then
+        fail("cannot infer recursive handler return type")
+      else
+        tryResolveHandlerOut(
+          opHandlers, retComp, inEff, nextOutTy, nextOutEff,
+          if nextOutTy <= curOutTy then tyStepsLeft else tyStepsLeft - 1  // some limits so we don't slam into SO
+        )
+  yield res

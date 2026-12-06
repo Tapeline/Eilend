@@ -1,4 +1,4 @@
-type X =  Y | Z
+type X = Y | Z
 
 effect Console =
     op print(x: Int) -> Unit / -
@@ -18,3 +18,12 @@ fn prog() -> Int / {Console} = {
     do Console.print(res)
     res
 }
+
+fn main() -> Int / - = {
+    var h = on Console -> Int / - {
+        print(x) = resume(unit)
+        -> x = x
+    }
+    with h prog()
+}
+

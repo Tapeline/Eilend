@@ -8,6 +8,7 @@ enum Ty:
   case Bool
   case Str
   case Float
+  case Var(name: String)
   case Tuple(items: Array[Ty])
   case Union(items: Array[Ty])
   case Fn(args: Array[Ty], ret: Ty, eff: EffRow)
@@ -20,6 +21,7 @@ enum Ty:
     case Ty.Bool => "Bool"
     case Ty.Str => "Str"
     case Ty.Float => "Float"
+    case Ty.Var(name) => s"<var $name>"
     case Ty.Tuple(items) => items.mkString("(", ",", ")")
     case Ty.Union(items) => items.mkString("(", "|", ")")
     case Ty.Fn(args, ret, eff) => s"(${args.mkString("(", ",", ")")} -> $ret / $eff)"
@@ -31,6 +33,9 @@ final case class EffRow(effs: Set[EffTy] = Set()):
 
   def +(eff: EffTy): EffRow =
     EffRow(effs + eff)
+    
+  def -(eff: EffTy): EffRow =
+    EffRow(effs - eff)
 
   override def toString: String = effs.mkString("{", ",", "}")
 

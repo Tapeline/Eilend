@@ -49,5 +49,4 @@ val KEYWORDS = Set(
   "on",
   "with",
   "unit",
-  "resume",
 )

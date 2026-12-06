@@ -11,7 +11,7 @@ enum Ty:
   case Tuple(items: Array[Ty])
   case Union(items: Array[Ty])
   case Fn(args: Array[Ty], ret: Ty, eff: EffRow)
-  case Handler(inTy: Ty, forEff: String, outTy: Ty, eff: EffRow)
+  case Handler(forEff: String, inTy: Ty, inEff: EffRow, outTy: Ty, outEff: EffRow)
 
 final case class EffRow(effs: Set[EffTy] = Set()):
   def ++(otherRow: EffRow): EffRow =
@@ -19,6 +19,8 @@ final case class EffRow(effs: Set[EffTy] = Set()):
 
   def +(eff: EffTy): EffRow =
     EffRow(effs + eff)
+
+def noEff: EffRow = EffRow()
 
 final case class EffTy(name: String)
 

@@ -8,14 +8,14 @@ import scala.io.Source
 
 @main
 def main(): Unit =
-  val source = Source.fromFile("test3.eil")
+  val source = Source.fromFile("test4.eil")
   val content: String = try source.mkString finally source.close()
   readProgram(content) match
     case Right((prog, ctx)) =>
       pprint.pprintln(prog)
-      pprint.pprintln(ctx.fns.items)
-      pprint.pprintln(ctx.effs.items)
-    case Left(exc) => println(formatError(content, exc))
+      println(ctx.toString)
+    case Left(exc) =>
+      println(formatError(content, exc))
 
 
 private def readProgram(src: String) =

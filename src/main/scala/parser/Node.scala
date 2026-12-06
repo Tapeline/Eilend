@@ -19,6 +19,7 @@ enum TyExpr extends Positionable:
   case Tuple(pos: Pos, items: Array[TyExpr])
   case Union(pos: Pos, tys: Array[TyExpr])
   case Fn(pos: Pos, args: Array[TyExpr], ret: TyExpr, eff: EffTyExpr)
+  case Handler(pos: Pos, target: String, inTy: TyExpr, inEff: EffTyExpr, outTy: TyExpr, outEff: EffTyExpr)
 
 enum EffTyExpr extends Positionable:
   case Empty(pos: Pos)

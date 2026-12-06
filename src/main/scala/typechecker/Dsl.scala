@@ -23,6 +23,21 @@ def requireBoundEff(using ctx: CompoundCtx, pos: Pos)(name: String): Checked[Eff
     case Some(value) => Right(value)
     case None => fail(s"effect $name is undefined")
 
+def requireUnboundVal(using ctx: CompoundCtx, pos: Pos)(name: String): Checked[String] =
+  ctx.vals.tryFind(name) match
+    case Some(_) => fail(s"name $name is already defined")
+    case None => Right(name)
+
+def requireDefinedEffOp(using pos: Pos)(eff: Eff, opName: String): Checked[EffOp] =
+  eff.ops.find(_.name == opName) match
+    case Some(value) => ok(value)
+    case None => fail(s"operation $opName is not defined on ${eff.name}")
+
+def requireFnTy(using pos: Pos)(ty: Ty): Checked[Ty.Fn] =
+  ty match
+    case fn: Ty.Fn => ok(fn)
+    case _ => fail(s"$ty is not a function")
+
 extension (t1: Ty)
   infix def shouldBeSubtypeOf(using pos: Pos)(t2: Ty): Checked[Ty] =
     if t1 <= t2 then ok(t1) else fail(s"expected $t1 <: $t2")
@@ -36,3 +51,6 @@ extension (t1: Ty)
 extension (e1: EffRow)
   infix def shouldBeSubsetOf(using pos: Pos)(e2: EffRow): Checked[(EffRow, EffRow)] =
     if e1 <= e2 then ok((e1, e2)) else fail(s"expected $e1 ⊆ $e2")
+
+extension [T] (using pos: Pos)(t: Checked[T]) infix def assuredThat (f: T => Checked[_]): Checked[T] =
+  t.flatMap(tVal => f(tVal).map(_ => tVal))

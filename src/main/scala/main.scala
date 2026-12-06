@@ -8,7 +8,7 @@ import scala.io.Source
 
 @main
 def main(): Unit =
-  val source = Source.fromFile("test4.eil")
+  val source = Source.fromFile("test2.eil")
   val content: String = try source.mkString finally source.close()
   readProgram(content) match
     case Right((prog, ctx)) =>

@@ -18,13 +18,3 @@ fn prog() -> Int / {Console} = {
     do Console.print(res)
     res
 }
-
-
-fn main() -> Unit / - = {
-    var handler = on -> Unit / Console {
-        print(x) = unit
-        -> x = unit
-    }
-    with handler prog()
-    unit
-}

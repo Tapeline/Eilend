@@ -1,5 +1,4 @@
 package dev.tapeline.eilend
-package typechecker
 
 import typechecker.{Eff, EffOp, Ty}
 

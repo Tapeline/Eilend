@@ -1,0 +1,17 @@
+main
+    L1
+    do .0 .1
+    store 0
+    L2
+    loadcp .3
+    load 0
+    concat
+    do .0 .2
+    pop
+
+
+constant pool
+    0   "Console"
+    1   "read"
+    2   "print"
+    3   "Hello, "

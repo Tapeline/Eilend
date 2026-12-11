@@ -9,7 +9,7 @@ def eval(effTyExpr: EffTyExpr): EffRow =
     case EffTyExpr.Id(_, id) => EffRow(Set(EffTy(id)))
     case EffTyExpr.Row(_, effs) => EffRow(effs.map(eff => EffTy(eff.id)).toSet)
 
-def eval(using ctx: CompoundCtx)(tyExpr: TyExpr): CheckedTy =
+def eval(using ctx: CompoundCtx)(tyExpr: TyExpr): Checked[Ty] =
   given Pos = tyExpr.pos
   tyExpr match
     case TyExpr.Empty(_) => ok(Ty.Bottom)

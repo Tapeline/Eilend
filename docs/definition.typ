@@ -3,6 +3,9 @@
 #set par(justify: true)
 #set heading(numbering: "1.")
 #set quote(block: true)
+
+
+
 #let eps = $epsilon$
 #let judge(name, from, conclusion) = $(from)/(conclusion) quad "[" name "]" \ \ \ $
 #let follows = $tack.r$

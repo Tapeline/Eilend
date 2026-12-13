@@ -1,10 +1,5 @@
-#set page(paper: "a4", numbering: "1")
-#set text(font: "New Computer Modern", lang: "ru")
-#set par(justify: true)
-#set heading(numbering: "1.")
-#set quote(block: true)
-
-
+#import "common.typ": doc-style, title
+#show: doc-style
 
 #let eps = $epsilon$
 #let judge(name, from, conclusion) = $(from)/(conclusion) quad "[" name "]" \ \ \ $
@@ -12,8 +7,6 @@
 #let hastype = $Gamma;Delta;Sigma follows$
 
 #title[Type-and-effect system for Eilend programming language]
-#v(2em)
-
 
 = Denotation
 

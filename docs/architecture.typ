@@ -1,11 +1,7 @@
-#set page(paper: "a4", numbering: "1")
-#set text(font: "New Computer Modern", lang: "ru")
-#set par(justify: true)
-#set heading(numbering: "1.")
-#set quote(block: true)
+#import "common.typ": doc-style, title
+#show: doc-style
 
-
-#title[Architecture of the Eilend compiler]
+#title[Architecture and pipeline of the Eilend compiler]
 
 = Architecture overview
 
@@ -113,8 +109,60 @@ Example of AST transformation:
 
 $
 "Int"(1), +, "Int"(2), *, "Int"(3) ->
-"binary operation"(+, Lambda_"Int"(1), "binary operation"(*, Lambda_"Int"(2), Lambda_"Int"(3)))
+"bin op"(+, Lambda_"Int" (1), "bin op"(*, Lambda_"Int" (2), Lambda_"Int" (3)))
 $
 
-Or more conveniently, with a graph:
+== Typed AST
+
+Typed AST differs from regular AST only by preserving types
+that were inferred and checked during the typechecking phase.
+
+Basically,
+
+- any Typed AST Expression is AST Expression + Computation info
+- any Typed AST Type expression is AST Type expression + Type info
+- any Typed AST Effect row is AST Effect row + Effect info
+
+where Computation info = (Type, Effect Row).
+
+Example of AST enrichment:
+
+$
+"bin op"(>=, Lambda_"Int" (1), "bin op"(*, Lambda_"Int" (2), Lambda_"Int" (3)) )
+ -> \
+"bin op"(>=, Lambda_"Int" (1) : "Int" , "bin op"(*, Lambda_"Int" (2): "Int", Lambda_"Int" (3): "Int") : "Int") : "Bool"
+$
+
+== Control flow graph
+
+Control flow graph is a graph nodes in which represent simple
+sequential execution parts of the program, while the edges
+represent jumps between them: conditions, loops, etc.
+
+Each node is represented as a sequence of High-level VM operations.
+
+High-level and low-level VM operations differ only in:
+
+- on high-level the jumps are labelled for convenience, while
+  on low-level they contain info about real integer jump offset
+- constants on high-level are represented as-is, while on
+  low-level they are interned and hence create a constant pool
+  and are referred to as integer refs in constant pool.
+
+Example of control flow graph rendition:
+
+$
+"if"("var"("X"): "Bool", Lambda_"Int" (0): "Int", "bin op"(+, "var"("Y"): "Int", Lambda_"Int" (1): "Int"): "Int"): "Int" -> \
+cases(
+V_1 = ("load" 0),
+V_2 = ("push int" 0),
+V_3 = ("load" 1, "push int" 1, "add"),
+E = {V_1 ->_"if true" V_2, V_1 ->_"if false" V_3}
+)
+$
+
+== Binary representation
+
+Binary representation referes to bytes emitted corresponding
+to low-level VM ops. For further reference consult Eilend VM definition.
 

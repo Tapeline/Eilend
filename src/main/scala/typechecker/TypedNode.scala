@@ -3,11 +3,14 @@ package typechecker
 
 import parser.{UnOp, BinOp}
 
+trait Compd:
+  val real: Comp
+
 trait Typed:
   val real: Ty
 
 trait EffTyped:
-  val real: EffTy
+  val real: EffRow
 
 final case class TypedProgramDef(
   fnDefs: Array[TypedFnDef],
@@ -17,12 +20,13 @@ final case class TypedProgramDef(
 
 final case class TypedFnDef(
   pos: Pos,
+  real: Ty,
   name: String,
   args: Array[TypedArgDef],
   ret: TypedTyExpr,
   eff: TypedEffTyExpr,
   body: TypedExpr
-) extends Positionable
+) extends Positionable, Typed
 
 final case class TypedTyDef(pos: Pos, name: String, ty: TypedTyExpr)
 
@@ -51,27 +55,28 @@ enum TypedEffTyExpr extends Positionable, EffTyped:
   case Id(pos: Pos, real: EffRow, id: String)
   case Row(pos: Pos, real: EffRow, effs: Array[TypedEffTyExpr.Id])
 
-enum TypedExpr extends Positionable, Typed:
-  case Id(pos: Pos, real: Ty, id: String)
-  case Seq(pos: Pos, real: Ty, exprs: Array[TypedExpr])
-  case VarDecl(pos: Pos, real: Ty, name: String, ty: TypedTyExpr, value: TypedExpr)
-  case InferringVarDecl(pos: Pos, real: Ty, name: String, value: TypedExpr)
-  case Assign(pos: Pos, real: Ty, name: String, value: TypedExpr)
-  case While(pos: Pos, real: Ty, cond: TypedExpr, body: TypedExpr)
-  case If(pos: Pos, real: Ty, cond: TypedExpr, trueBranch: TypedExpr, falseBranch: TypedExpr)
-  case Do(pos: Pos, real: Ty, effName: String, opName: String, args: Array[TypedExpr])
-  case HandlerDecl(pos: Pos, real: Ty, eff: String, inTy: TypedTyExpr, inEff: TypedEffTyExpr, opHandlers: Array[TypedOpHandlerDecl], retHandler: TypedRetHandlerDecl)
-  case Handle(pos: Pos, real: Ty, handler: TypedExpr, comp: TypedExpr)
-  case Tuple(pos: Pos, real: Ty, items: Array[TypedExpr])
-  case Call(pos: Pos, real: Ty, fn: TypedExpr, args: Array[TypedExpr])
-  case Unary(pos: Pos, real: Ty, op: UnOp, expr: TypedExpr)
-  case Binary(pos: Pos, real: Ty, op: BinOp, lhs: TypedExpr, rhs: TypedExpr)
-  case IntV(pos: Pos, real: Ty, value: Int)
-  case FloatV(pos: Pos, real: Ty, value: Float)
-  case StrV(pos: Pos, real: Ty, value: String)
-  case BoolV(pos: Pos, real: Ty, value: Boolean)
-  case UnitV(pos: Pos, real: Ty)
+enum TypedExpr extends Positionable, Compd:
+  case Id(pos: Pos, real: Comp, id: String)
+  case Seq(pos: Pos, real: Comp, exprs: Array[TypedExpr])
+  case VarDecl(pos: Pos, real: Comp, name: String, ty: TypedTyExpr, value: TypedExpr)
+  case InferringVarDecl(pos: Pos, real: Comp, name: String, value: TypedExpr)
+  case Assign(pos: Pos, real: Comp, name: String, value: TypedExpr)
+  case While(pos: Pos, real: Comp, cond: TypedExpr, body: TypedExpr)
+  case If(pos: Pos, real: Comp, cond: TypedExpr, trueBranch: TypedExpr, falseBranch: TypedExpr)
+  case Do(pos: Pos, real: Comp, effName: String, opName: String, args: Array[TypedExpr])
+  case HandlerDecl(pos: Pos, real: Comp, eff: String, inTy: TypedTyExpr, inEff: TypedEffTyExpr, opHandlers: Array[TypedOpHandlerDecl], retHandler: TypedRetHandlerDecl)
+  case Handle(pos: Pos, real: Comp, handler: TypedExpr, comp: TypedExpr)
+  case Tuple(pos: Pos, real: Comp, items: Array[TypedExpr])
+  case Call(pos: Pos, real: Comp, fn: TypedExpr, args: Array[TypedExpr])
+  case Unary(pos: Pos, real: Comp, op: UnOp, expr: TypedExpr)
+  case Binary(pos: Pos, real: Comp, op: BinOp, lhs: TypedExpr, rhs: TypedExpr)
+  case IntV(pos: Pos, real: Comp, value: Int)
+  case FloatV(pos: Pos, real: Comp, value: Float)
+  case StrV(pos: Pos, real: Comp, value: String)
+  case BoolV(pos: Pos, real: Comp, value: Boolean)
+  case UnitV(pos: Pos, real: Comp)
 
 final case class TypedOpHandlerDecl(pos: Pos, opName: String, args: Array[String], body: TypedExpr) extends Positionable
 
 final case class TypedRetHandlerDecl(pos: Pos, arg: String, body: TypedExpr) extends Positionable
+

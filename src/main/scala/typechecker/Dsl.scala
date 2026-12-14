@@ -1,12 +1,18 @@
 package dev.tapeline.eilend
 package typechecker
 
+import parser.{EffTyExpr, TyExpr}
+
+import dev.tapeline.eilend
+
 def ok[T](t: T): Checked[T] = Right(t)
 def fail[T](using pos: Pos)(msg: String): Checked[T] = Left(TypeError(pos, msg))
 
 extension (comps: Array[Comp])
   def unitedEff: EffRow = comps.collect(_.eff).foldLeft(EffRow())((row, x) => row ++ x)
   def tys: Array[Ty] = comps.collect(_.ty)
+
+extension (ts: Array[TypedTyExpr]) def tys: Array[Ty] = ts.map(_.real)
 
 def requireBoundVal(using ctx: CompoundCtx, pos: Pos)(name: String): Checked[Ty] =
   ctx.vals.tryFind(name) match
@@ -59,3 +65,30 @@ extension (e1: EffRow)
 
 extension [T] (using pos: Pos)(t: Checked[T]) infix def assuredThat (f: T => Checked[_]): Checked[T] =
   t.flatMap(tVal => f(tVal).map(_ => tVal))
+
+extension (e: EffTyExpr.Empty) def :::(row: EffRow): TypedEffTyExpr.Empty =
+  TypedEffTyExpr.Empty(e.pos, row)
+
+extension (e: EffTyExpr.Id) def :::(row: EffRow): TypedEffTyExpr.Id =
+  TypedEffTyExpr.Id(e.pos, row, e.id)
+
+extension (e: EffTyExpr.Row) def :::(row: EffRow): TypedEffTyExpr.Row =
+  TypedEffTyExpr.Row(e.pos, row, e.effs.map(id => id ::: EffRow(Set(EffTy(id.id)))))
+
+extension (e: TyExpr.Empty) def :::(ty: Ty): TypedTyExpr.Empty =
+  TypedTyExpr.Empty(e.pos, ty)
+
+extension (e: TyExpr.Id) def :::(ty: Ty): TypedTyExpr.Id =
+  TypedTyExpr.Id(e.pos, ty, e.id)
+
+extension (e: TyExpr.Tuple) def :::(p: (Ty, Array[TypedTyExpr])): TypedTyExpr.Tuple =
+  TypedTyExpr.Tuple(e.pos, p._1, p._2)
+
+extension (e: TyExpr.Union) def :::(p: (Ty, Array[TypedTyExpr])): TypedTyExpr.Union =
+  TypedTyExpr.Union(e.pos, p._1, p._2)
+
+extension (e: TyExpr.Fn) def :::(p: (Ty, Array[TypedTyExpr], TypedTyExpr, TypedEffTyExpr)): TypedTyExpr.Fn =
+  TypedTyExpr.Fn(e.pos, p._1, p._2, p._3, p._4)
+
+extension (e: TyExpr.Handler) def :::(p: (Ty, String, TypedTyExpr, TypedEffTyExpr, TypedTyExpr, TypedEffTyExpr)): TypedTyExpr.Handler =
+  TypedTyExpr.Handler(e.pos, p._1, p._2, p._3, p._4, p._5, p._6)

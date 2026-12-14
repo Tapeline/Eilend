@@ -3,7 +3,7 @@ package typechecker
 
 import parser.{BinOp, Expr, OpHandlerDecl, UnOp}
 
-def typeof(using ctx: CompoundCtx)(term: Expr): Checked[Comp] =
+def typeof(using ctx: CompoundCtx)(term: Expr): Checked[TypedExpr] =
   given Pos = term.pos
   term match
     case Expr.IntV(_, _) => ok(Ty.Int / noEff)

@@ -4,7 +4,7 @@ import lexer.Lexer
 import parser.runParser
 import typechecker.typecheckProgram
 
-import dev.tapeline.eilend.lab.{TokenViewer, TypedAstViewer}
+import dev.tapeline.eilend.lab.{TokensViewer, TypedAstViewer}
 
 import scala.io.Source
 
@@ -15,7 +15,7 @@ def main(): Unit =
   readProgram(content) match
     case Right((tokens, ast, typedAst)) =>
       pprint.pprintln(typedAst)
-      TokenViewer.show(content, tokens)
+      TokensViewer.show(content, tokens)
       TypedAstViewer.show(typedAst)
     case Left(exc) =>
       println(formatError(content, exc))

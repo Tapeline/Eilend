@@ -22,8 +22,8 @@ class Lexer(src: String):
 
   private def atEnd = i >= src.length
 
-  private def pos = Pos(i, line, charStart)
-  private def realPos = Pos(i, line, char)
+  private def pos = Pos(i, i - start, line, charStart)
+  private def realPos = Pos(i, i - start, line, char)
 
   private def lexeme = src.substring(start, i)
 

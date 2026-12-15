@@ -1,19 +1,12 @@
 package dev.tapeline.eilend
 package lab
 
-import java.awt.Dimension
-import java.awt.Component
-import java.awt.EventQueue
-import java.awt.event.WindowAdapter
-import java.awt.event.WindowEvent
-import javax.swing.JFrame
-import javax.swing.JScrollPane
-import javax.swing.JTree
-import javax.swing.event.EventListenerList
-import javax.swing.event.TreeModelEvent
-import javax.swing.event.TreeModelListener
-import javax.swing.tree.{DefaultTreeCellRenderer, TreeModel, TreePath}
 import typechecker.*
+
+import java.awt.{Component, Dimension, EventQueue}
+import javax.swing.{JFrame, JScrollPane, JTree}
+import javax.swing.event.{EventListenerList, TreeModelListener}
+import javax.swing.tree.{DefaultTreeCellRenderer, TreeModel, TreePath}
 
 object TypedAstViewer:
 
@@ -38,6 +31,11 @@ object TypedAstViewer:
           )
           value match
             case expr: TypedExpr => setText(reprLabel(expr))
+            case TypedFnDef(_, real, name, args, _, _, _) => setText(s"fn $name(${args.map(renderArg).mkString(",")}) : $real")
+            case TypedTyDef(_, name, ty) => setText(s"type $name : ${ty.real}")
+            case TypedEffDef(_, name, ops) => setText(s"eff $name")
+            case op: TypedOpDef => setText(renderOp(op))
+            case _: TypedProgramDef => setText("program")
             case _ => setText(value.toString)
           this
       )
@@ -53,8 +51,6 @@ object TypedAstViewer:
       frame.setVisible(true)
     )
 
-
-/** TreeModel over the typed AST. Nodes are immutable, so edits are ignored. */
 final class TypedAstTreeModel(root: AnyRef) extends TreeModel:
 
   private val listeners = new EventListenerList
@@ -90,116 +86,48 @@ final class TypedAstTreeModel(root: AnyRef) extends TreeModel:
       case TypedProgramDef(fnDefs, tyDefs, effDefs) =>
         arrayChildren(fnDefs) ++ arrayChildren(tyDefs) ++ arrayChildren(effDefs)
 
-      case TypedFnDef(_, _, _, args, ret, eff, body) =>
-        arrayChildren(args) ++ List(ret, eff, body)
+      case TypedFnDef(_, _, _, _, _, _, body) => List(body)
+      case TypedTyDef(_, _, ty) => List(ty)
+      case TypedEffDef(_, _, ops) => arrayChildren(ops)
 
-      case TypedTyDef(_, _, ty) =>
-        List(ty)
+      case TypedTyExpr.Tuple(_, _, items) => arrayChildren(items)
+      case TypedTyExpr.Union(_, _, tys) => arrayChildren(tys)
+      case TypedTyExpr.Fn(_, _, args, ret, eff) => arrayChildren(args) ++ List(ret, eff)
+      case TypedTyExpr.Handler(_, _, _, inTy, inEff, outTy, outEff) => List(inTy, inEff, outTy, outEff)
 
-      case TypedEffDef(_, _, ops) =>
-        arrayChildren(ops)
+      case TypedEffTyExpr.Row(_, _, effs) => arrayChildren(effs)
 
-      case TypedOpDef(_, _, args, ret, eff) =>
-        arrayChildren(args) ++ List(ret, eff)
-
-      case TypedArgDef(_, _, ty) =>
-        List(ty)
-
-      case TypedTyExpr.Tuple(_, _, items) =>
-        arrayChildren(items)
-
-      case TypedTyExpr.Union(_, _, tys) =>
-        arrayChildren(tys)
-
-      case TypedTyExpr.Fn(_, _, args, ret, eff) =>
-        arrayChildren(args) ++ List(ret, eff)
-
-      case TypedTyExpr.Handler(_, _, _, inTy, inEff, outTy, outEff) =>
-        List(inTy, inEff, outTy, outEff)
-
-      case TypedEffTyExpr.Row(_, _, effs) =>
-        arrayChildren(effs)
-
-      case TypedExpr.Seq(_, _, exprs) =>
-        arrayChildren(exprs)
-
-      case TypedExpr.VarDecl(_, _, _, ty, value) =>
-        List(ty, value)
-
-      case TypedExpr.InferringVarDecl(_, _, _, value) =>
-        List(value)
-
-      case TypedExpr.Assign(_, _, _, value) =>
-        List(value)
-
-      case TypedExpr.While(_, _, cond, body) =>
-        List(cond, body)
-
-      case TypedExpr.If(_, _, cond, trueBranch, falseBranch) =>
-        List(cond, trueBranch, falseBranch)
-
-      case TypedExpr.Do(_, _, _, _, args) =>
-        arrayChildren(args)
-
+      case TypedExpr.Seq(_, _, exprs) => arrayChildren(exprs)
+      case TypedExpr.VarDecl(_, _, _, _, value) => List(value)
+      case TypedExpr.InferringVarDecl(_, _, _, value) => List(value)
+      case TypedExpr.Assign(_, _, _, value) => List(value)
+      case TypedExpr.While(_, _, cond, body) => List(cond, body)
+      case TypedExpr.If(_, _, cond, trueBranch, falseBranch) => List(cond, trueBranch, falseBranch)
+      case TypedExpr.Do(_, _, _, _, args) => arrayChildren(args)
       case TypedExpr.HandlerDecl(_, _, _, inTy, inEff, opHandlers, retHandler) =>
         List(inTy, inEff) ++ arrayChildren(opHandlers) ++ List(retHandler)
+      case TypedExpr.Handle(_, _, handler, expr) => List(handler, expr)
+      case TypedExpr.Tuple(_, _, items) => arrayChildren(items)
+      case TypedExpr.Call(_, _, fn, args) => List(fn) ++ arrayChildren(args)
+      case TypedExpr.Unary(_, _, _, expr) => List(expr)
+      case TypedExpr.Binary(_, _, _, lhs, rhs) => List(lhs, rhs)
+      case TypedOpHandlerDecl(_, _, _, body) => List(body)
+      case TypedRetHandlerDecl(_, _, body) => List(body)
 
-      case TypedExpr.Handle(_, _, handler, expr) =>
-        List(handler, expr)
-
-      case TypedExpr.Tuple(_, _, items) =>
-        arrayChildren(items)
-
-      case TypedExpr.Call(_, _, fn, args) =>
-        List(fn) ++ arrayChildren(args)
-
-      case TypedExpr.Unary(_, _, _, expr) =>
-        List(expr)
-
-      case TypedExpr.Binary(_, _, _, lhs, rhs) =>
-        List(lhs, rhs)
-
-      case TypedOpHandlerDecl(_, _, _, body) =>
-        List(body)
-
-      case TypedRetHandlerDecl(_, _, body) =>
-        List(body)
-
-      case _ =>
-        Nil
+      case _ => Nil
 
 private def reprLabel(expr: TypedExpr): String =
   expr match
-    case TypedExpr.Id(_, real, id) =>
-      s"$id : $real"
-
-    case TypedExpr.IntV(_, real, value) =>
-      s"$value : $real"
-
-    case TypedExpr.FloatV(_, real, value) =>
-      s"$value : $real"
-
-    case TypedExpr.StrV(_, real, value) =>
-      s"\"$value\" : $real"
-
-    case TypedExpr.BoolV(_, real, value) =>
-      s"$value : $real"
-
-    case TypedExpr.UnitV(_, real) =>
-      s"unit: $real"
-
-    case TypedExpr.Binary(_, real, op, _, _) =>
-      s"$op : $real"
-
-    case TypedExpr.If(_, real, _, _, _) =>
-      s"if : $real"
-
-    case TypedExpr.Call(_, real, _, _) =>
-      s"call : $real"
-
-    case TypedExpr.HandlerDecl(_, real, eff, _, _, _, _) =>
-      s"handler of $eff : $real"
-
+    case TypedExpr.Id(_, real, id) => s"$id : $real"
+    case TypedExpr.IntV(_, real, value) => s"$value : $real"
+    case TypedExpr.FloatV(_, real, value) => s"$value : $real"
+    case TypedExpr.StrV(_, real, value) => s"\"$value\" : $real"
+    case TypedExpr.BoolV(_, real, value) => s"$value : $real"
+    case TypedExpr.UnitV(_, real) => s"unit: $real"
+    case TypedExpr.Binary(_, real, op, _, _) => s"$op : $real"
+    case TypedExpr.If(_, real, _, _, _) => s"if : $real"
+    case TypedExpr.Call(_, real, _, _) => s"call : $real"
+    case TypedExpr.HandlerDecl(_, real, eff, _, _, _, _) => s"handler of $eff : $real"
     case TypedExpr.Seq(_, real, _) => s"{...} : $real"
     case TypedExpr.VarDecl(_, real, name, _, _) => s"var $name : $real = "
     case TypedExpr.InferringVarDecl(_, real, name, _) => s"var $name : (inferred) $real = "
@@ -210,3 +138,8 @@ private def reprLabel(expr: TypedExpr): String =
     case TypedExpr.Tuple(_, real, _) => s"(...) : $real"
     case TypedExpr.Unary(_, real, op, _) => s"$op : $real"
 
+private def renderOp(opDef: TypedOpDef): String =
+  s"${opDef.name}(${opDef.args.map(renderArg).mkString(",")}) -> ${opDef.ret.real} / ${opDef.eff.real}"
+
+private def renderArg(arg: TypedArgDef): String =
+  s"${arg.name} : ${arg.ty.real}"

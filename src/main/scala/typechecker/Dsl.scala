@@ -1,7 +1,7 @@
 package dev.tapeline.eilend
 package typechecker
 
-import parser.{EffTyExpr, TyExpr}
+import parser.{EffTyExpr, TyExpr, Expr, UnOp, BinOp}
 
 import dev.tapeline.eilend
 
@@ -11,6 +11,10 @@ def fail[T](using pos: Pos)(msg: String): Checked[T] = Left(TypeError(pos, msg))
 extension (comps: Array[Comp])
   def unitedEff: EffRow = comps.collect(_.eff).foldLeft(EffRow())((row, x) => row ++ x)
   def tys: Array[Ty] = comps.collect(_.ty)
+
+extension (comps: Array[TypedExpr])
+  def unitedEff: EffRow = comps.collect(_.real).unitedEff
+  def tys: Array[Ty] = comps.collect(_.real).tys
 
 extension (ts: Array[TypedTyExpr]) def tys: Array[Ty] = ts.map(_.real)
 
@@ -63,7 +67,7 @@ extension (e1: EffRow)
   infix def shouldBeSubsetOf(using pos: Pos)(e2: EffRow): Checked[(EffRow, EffRow)] =
     if e1 <= e2 then ok((e1, e2)) else fail(s"expected $e1 ⊆ $e2")
 
-extension [T] (using pos: Pos)(t: Checked[T]) infix def assuredThat (f: T => Checked[_]): Checked[T] =
+extension [T](using pos: Pos)(t: Checked[T]) infix def assuredThat(f: T => Checked[_]): Checked[T] =
   t.flatMap(tVal => f(tVal).map(_ => tVal))
 
 extension (e: EffTyExpr.Empty) def :::(row: EffRow): TypedEffTyExpr.Empty =
@@ -92,3 +96,63 @@ extension (e: TyExpr.Fn) def :::(p: (Ty, Array[TypedTyExpr], TypedTyExpr, TypedE
 
 extension (e: TyExpr.Handler) def :::(p: (Ty, String, TypedTyExpr, TypedEffTyExpr, TypedTyExpr, TypedEffTyExpr)): TypedTyExpr.Handler =
   TypedTyExpr.Handler(e.pos, p._1, p._2, p._3, p._4, p._5, p._6)
+
+extension (e: Expr.Id) def :::(real: Comp): TypedExpr.Id =
+  TypedExpr.Id(e.pos, real, e.id)
+
+extension (e: Expr.Seq) def :::(p: (Comp, Array[TypedExpr])): TypedExpr.Seq =
+  TypedExpr.Seq(e.pos, p._1, p._2)
+
+extension (e: Expr.VarDecl) def :::(p: (Comp, String, TypedTyExpr, TypedExpr)): TypedExpr.VarDecl =
+  TypedExpr.VarDecl(e.pos, p._1, p._2, p._3, p._4)
+
+extension (e: Expr.InferringVarDecl) def :::(p: (Comp, String, TypedExpr)): TypedExpr.InferringVarDecl =
+  TypedExpr.InferringVarDecl(e.pos, p._1, p._2, p._3)
+
+extension (e: Expr.Assign) def :::(p: (Comp, String, TypedExpr)): TypedExpr.Assign =
+  TypedExpr.Assign(e.pos, p._1, p._2, p._3)
+
+extension (e: Expr.While) def :::(p: (Comp, TypedExpr, TypedExpr)): TypedExpr.While =
+  TypedExpr.While(e.pos, p._1, p._2, p._3)
+
+extension (e: Expr.If) def :::(p: (Comp, TypedExpr, TypedExpr, TypedExpr)): TypedExpr.If =
+  TypedExpr.If(e.pos, p._1, p._2, p._3, p._4)
+
+extension (e: Expr.Do) def :::(p: (Comp, String, String, Array[TypedExpr])): TypedExpr.Do =
+  TypedExpr.Do(e.pos, p._1, p._2, p._3, p._4)
+
+extension (e: Expr.HandlerDecl)
+  def :::(p: (
+    Comp, String, TypedTyExpr, TypedEffTyExpr, Array[TypedOpHandlerDecl], TypedRetHandlerDecl
+  )): TypedExpr.HandlerDecl =
+    TypedExpr.HandlerDecl(e.pos, p._1, p._2, p._3, p._4, p._5, p._6)
+
+extension (e: Expr.Handle) def :::(p: (Comp, TypedExpr, TypedExpr)): TypedExpr.Handle =
+  TypedExpr.Handle(e.pos, p._1, p._2, p._3)
+
+extension (e: Expr.Tuple) def :::(p: (Comp, Array[TypedExpr])): TypedExpr.Tuple =
+  TypedExpr.Tuple(e.pos, p._1, p._2)
+
+extension (e: Expr.Call) def :::(p: (Comp, TypedExpr, Array[TypedExpr])): TypedExpr.Call =
+  TypedExpr.Call(e.pos, p._1, p._2, p._3)
+
+extension (e: Expr.Unary) def :::(p: (Comp, UnOp, TypedExpr)): TypedExpr.Unary =
+  TypedExpr.Unary(e.pos, p._1, p._2, p._3)
+
+extension (e: Expr.Binary) def :::(p: (Comp, BinOp, TypedExpr, TypedExpr)): TypedExpr.Binary =
+  TypedExpr.Binary(e.pos, p._1, p._2, p._3, p._4)
+
+extension (e: Expr.IntV) def :::(real: Comp): TypedExpr.IntV =
+  TypedExpr.IntV(e.pos, real, e.value)
+
+extension (e: Expr.FloatV) def :::(real: Comp): TypedExpr.FloatV =
+  TypedExpr.FloatV(e.pos, real, e.value)
+
+extension (e: Expr.StrV) def :::(real: Comp): TypedExpr.StrV =
+  TypedExpr.StrV(e.pos, real, e.value)
+
+extension (e: Expr.BoolV) def :::(real: Comp): TypedExpr.BoolV =
+  TypedExpr.BoolV(e.pos, real, e.value)
+
+extension (e: Expr.UnitV) def :::(real: Comp): TypedExpr.UnitV =
+  TypedExpr.UnitV(e.pos, real)

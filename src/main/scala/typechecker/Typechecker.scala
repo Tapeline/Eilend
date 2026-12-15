@@ -6,7 +6,7 @@ import parser.{EffDef, ProgramDef, FnDef, Expr, TyExpr, TyDef, OpDef}
 import scala.annotation.tailrec
 import scala.collection.immutable.{AbstractSeq, LinearSeq}
 
-def enrichTypes(program: ProgramDef): Checked[TypedProgramDef] =
+def typecheckProgram(program: ProgramDef): Checked[TypedProgramDef] =
   for
     ctx <- constructInitialCtx(program)
     given CompoundCtx = ctx

@@ -74,6 +74,7 @@ class Lexer(src: String):
     next match
       case '\n' => incLine(); ok
       case '\r' | ' ' | '\t' => reset(); ok
+      case '#' => scanComment(); ok
 
       case '(' => add(Token.LPAR(pos)); ok
       case ')' => add(Token.RPAR(pos)); ok
@@ -165,3 +166,12 @@ class Lexer(src: String):
       case "false" => add(Token.BOOL(pos, false))
       case kw if KEYWORDS.contains(lexeme) => add(Token.KEYWORD(pos, kw))
       case id => add(Token.ID(pos, id))
+
+  private def scanComment(): Unit =
+    var commentEnded = false
+    while !atEnd && !commentEnded do
+      if peek == '\n' then commentEnded = true
+      else next
+    next
+    incLine()
+    reset()

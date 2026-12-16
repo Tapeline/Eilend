@@ -3,21 +3,18 @@ package dev.tapeline.eilend
 import lexer.Lexer
 import parser.runParser
 import typechecker.typecheckProgram
-
-import dev.tapeline.eilend.lab.{LabWindow, TokensViewer, TypedAstViewer}
+import compiler.{EmitterState, VisitorState, compileProgram}
+import lab.LabWindow
 
 import scala.io.Source
 
 @main
 def main(): Unit =
-  val source = Source.fromFile("test2.eil")
+  val source = Source.fromFile("test3.eil")
   val content: String = try source.mkString finally source.close()
-  runLab(content)
   readProgram(content) match
-    case Right((tokens, ast, typedAst)) =>
-      pprint.pprintln(typedAst)
-      TokensViewer.show(content, tokens)
-      TypedAstViewer.show(typedAst)
+    case Right((tokens, ast, typedAst, prog)) =>
+      pprint.pprintln(prog)
     case Left(exc) =>
       println(formatError(content, exc))
 
@@ -27,7 +24,8 @@ private def readProgram(src: String) =
     tokens <- Lexer(src).scan
     ast <- runParser(tokens)
     typedAst <- typecheckProgram(ast)
-  yield (tokens, ast, typedAst)
+    vm <- compileProgram(typedAst)
+  yield (tokens, ast, typedAst, vm)
 
 
 private def runLab(content: String) =

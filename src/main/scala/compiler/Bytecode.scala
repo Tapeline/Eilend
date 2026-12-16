@@ -3,10 +3,12 @@ package compiler
 
 type VarRef = Int
 type CpRef = Int
-type Executable = Array[VmOp]
+type Executable = Seq[VmOp]
 type VmConst = String
 
-final case class VmProgram(fnDefs: Array[(CpRef, Executable)], constantPool: Array[VmConst])
+final case class VmProgram(fnDefs: Array[VmFn], constantPool: Seq[VmConst])
+
+final case class VmFn(cpRef: CpRef, executable: Executable)
 
 enum VmOp:
   case PushBool(v: Boolean)

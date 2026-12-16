@@ -254,6 +254,7 @@ def pOpHandlerDecl: Parser[OpHandlerDecl] =
   for
     opName <- tok[ID]
     args <- (tok[LPAR] -/> zeroOrMoreSeparatedBy[Expr.Id, COMMA](pName, tok[COMMA]) </- tok[RPAR])
+    _ <- tok[ASSIGN]
     body <- pExpr
   yield OpHandlerDecl(opName.pos, opName.id, args.collect(_.id), body)
   
@@ -316,10 +317,5 @@ def pProgramDef: Parser[ProgramDef] =
 
 def runParser(tokens: Array[Token]): Either[ParserError, ProgramDef] =
   pProgramDef.parse(OffsetSource(tokens, 0)) match
-    case ParseResult.Success(result, newSrc) =>
-      if newSrc.i < newSrc.src.length then
-        pProgramDef.parse(newSrc) match
-          case ParseResult.Failure(message, pos) => Left(ParserError(pos, message))
-          case ParseResult.Success(v, _) => Left(ParserError(newSrc.src(newSrc.i).pos, s"Somehow extra program was read: $v"))
-      else Right(result)
+    case ParseResult.Success(result, newSrc) => Right(result)
     case ParseResult.Failure(message, pos) => Left(ParserError(pos, message))

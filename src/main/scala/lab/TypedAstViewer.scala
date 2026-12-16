@@ -10,46 +10,34 @@ import javax.swing.tree.{DefaultTreeCellRenderer, TreeModel, TreePath}
 
 object TypedAstViewer:
 
-  def show(program: TypedProgramDef): Unit =
-    showRoot(program)
-
-  private def showRoot(root: AnyRef): Unit =
-    EventQueue.invokeLater(() =>
-      val tree = new JTree(new TypedAstTreeModel(root))
-      tree.setCellRenderer(new DefaultTreeCellRenderer:
-        override def getTreeCellRendererComponent(
-          tree: JTree,
-          value: Any,
-          selected: Boolean,
-          expanded: Boolean,
-          leaf: Boolean,
-          row: Int,
-          hasFocus: Boolean
-        ): Component =
-          super.getTreeCellRendererComponent(
-            tree, value, selected, expanded, leaf, row, hasFocus
-          )
-          value match
-            case expr: TypedExpr => setText(reprLabel(expr))
-            case TypedFnDef(_, real, name, args, _, _, _) => setText(s"fn $name(${args.map(renderArg).mkString(",")}) : $real")
-            case TypedTyDef(_, name, ty) => setText(s"type $name : ${ty.real}")
-            case TypedEffDef(_, name, ops) => setText(s"eff $name")
-            case op: TypedOpDef => setText(renderOp(op))
-            case _: TypedProgramDef => setText("program")
-            case _ => setText(value.toString)
-          this
-      )
-      tree.setRootVisible(true)
-      tree.setShowsRootHandles(true)
-
-      val frame = new JFrame("Typed AST")
-      frame.setDefaultCloseOperation(2)
-      frame.setContentPane(new JScrollPane(tree))
-      frame.setPreferredSize(new Dimension(900, 700))
-      frame.pack()
-      frame.setLocationByPlatform(true)
-      frame.setVisible(true)
+  def show(program: TypedProgramDef): JTree =
+    val tree = JTree(TypedAstTreeModel(program))
+    tree.setCellRenderer(new DefaultTreeCellRenderer:
+      override def getTreeCellRendererComponent(
+        tree: JTree,
+        value: Any,
+        selected: Boolean,
+        expanded: Boolean,
+        leaf: Boolean,
+        row: Int,
+        hasFocus: Boolean
+      ): Component =
+        super.getTreeCellRendererComponent(
+          tree, value, selected, expanded, leaf, row, hasFocus
+        )
+        value match
+          case expr: TypedExpr => setText(reprLabel(expr))
+          case TypedFnDef(_, real, name, args, _, _, _) => setText(s"fn $name(${args.map(renderArg).mkString(",")}) : $real")
+          case TypedTyDef(_, name, ty) => setText(s"type $name : ${ty.real}")
+          case TypedEffDef(_, name, ops) => setText(s"eff $name")
+          case op: TypedOpDef => setText(renderOp(op))
+          case _: TypedProgramDef => setText("program")
+          case _ => setText(value.toString)
+        this
     )
+    tree.setRootVisible(true)
+    tree.setShowsRootHandles(true)
+    tree
 
 final class TypedAstTreeModel(root: AnyRef) extends TreeModel:
 

@@ -35,6 +35,8 @@ enum Token extends Positionable:
   case STRING(pos: Pos, value: String)
   case BOOL(pos: Pos, value: Boolean)
 
+  override def toString: String = getClass.getSimpleName
+
 val KEYWORDS = Set(
   "type",
   "fn",

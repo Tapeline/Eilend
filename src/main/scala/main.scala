@@ -10,8 +10,10 @@ import scala.io.Source
 
 @main
 def main(): Unit =
-  val source = Source.fromFile("test3.eil")
+  val source = Source.fromFile("test2.eil")
   val content: String = try source.mkString finally source.close()
+  runLab(content)
+  return
   readProgram(content) match
     case Right((tokens, ast, typedAst, prog)) =>
       pprint.pprintln(prog)

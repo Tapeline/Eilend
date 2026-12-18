@@ -1,22 +1,28 @@
 package dev.tapeline.eilend
 package lab
 
-import dev.tapeline.eilend.lexer.Token
-import dev.tapeline.eilend.typechecker.TypedProgramDef
+import lexer.Token
+import parser.ParserError
+import typechecker.TypedProgramDef
 
 import java.awt.{Color, Dimension, EventQueue}
 import javax.swing.text.{SimpleAttributeSet, StyleConstants}
-import javax.swing.{BoxLayout, JFrame, JLabel, JPanel, JScrollPane, JSplitPane, JTabbedPane, JTextPane, SwingConstants}
+import javax.swing.*
 
 private def emptyTab: JPanel =
   JPanel()
 
 private def errorsTab(src: String, err: Option[LangError]): JScrollPane =
   val text = JTextPane()
-  val errLabel = JLabel(err match
-    case Some(value) => value.message
+  val errLabel = JTextPane()
+  errLabel.setText(err match
+    case Some(ParserError(pos, message, trace, committed)) =>
+      s"$message\n  in ${trace.mkString(",\n  in ")}"
+    case Some(otherError) => otherError.message
     case None => "no errors")
+  errLabel.setEditable(false)
   text.setText(src)
+  text.setEditable(false)
   err match
     case Some(err) =>
       val errSas = SimpleAttributeSet()

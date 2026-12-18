@@ -1,8 +1,8 @@
 effect Console =
     op print(x: Int) -> Unit / -
 
-fn fac(n: Int) -> Int / - = {
-    var r = 1
+fn fac(n: Int) -> Int / = {
+    var x = 1
     var x = 1
     while x <= n {
         r = r * x

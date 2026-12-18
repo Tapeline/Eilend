@@ -3,8 +3,8 @@ package lab
 
 import typechecker.*
 
-import java.awt.{Component, Dimension, EventQueue}
-import javax.swing.{JFrame, JScrollPane, JTree}
+import java.awt.Component
+import javax.swing.JTree
 import javax.swing.event.{EventListenerList, TreeModelListener}
 import javax.swing.tree.{DefaultTreeCellRenderer, TreeModel, TreePath}
 
